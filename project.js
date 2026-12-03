@@ -11,11 +11,19 @@ function append(parent, tag, text, className) {
 }
 
 function renderLabs(labs, phase) {
+  const query = get("lab-search").value.trim().normalize("NFKC").toLocaleLowerCase("kk");
+  const terms = query.replace(/^лз\s+/, "").split(/\s+/);
+  let count = 0;
   const list = get("lab-list");
   list.replaceChildren();
   for (const [id, title, work, evidence, target] of labs) {
     if (id < phase[1] || id > phase[2]) continue;
-    const detail = append(list, "details", "");
+    const paddedId = String(id).padStart(2, "0");
+    const index = `лз ${id} ${paddedId} ${title} ${work} ${evidence}`.toLocaleLowerCase("kk");
+    if (!terms.every((term) => /^\d+$/.test(term) ? Number(term) === id : index.includes(term))) continue;
+    count++;
+    const row = append(list, "article", "", "lab-row");
+    const detail = append(row, "details", "");
     const label = append(detail, "summary", "");
     append(label, "span", `ЛЗ ${id}`, "lab-label");
     append(label, "span", title, "lab-title");
@@ -23,7 +31,13 @@ function renderLabs(labs, phase) {
     append(body, "p", work);
     append(body, "p", evidence);
     if (target) append(body, "a", "Бөлімді ашу").href = `#${target}`;
+    const download = append(row, "a", "Word", "secondary word-download");
+    download.href = `reports/LibSearch-LZ-${paddedId}.docx`;
+    download.download = "";
+    download.setAttribute("aria-label", `ЛЗ ${id} Word файлын жүктеу`);
   }
+  get("lab-count").textContent = `${count} жұмыс`;
+  if (!count) append(list, "p", "Жұмыс табылмады. Басқа сөз немесе кезеңді таңда.", "empty");
 }
 
 function budget() {
@@ -77,20 +91,23 @@ budget();
 try {
   const data = await read("project.json");
   get("work-count").textContent = data.labs.length;
+  let activePhase = phases[0];
   const buttons = phases.map((phase) => {
     const button = append(get("phases"), "button", phase[0], "secondary");
     button.setAttribute("aria-pressed", String(phase === phases[0]));
     button.addEventListener("click", () => {
       for (const item of buttons) item.setAttribute("aria-pressed", String(item === button));
-      renderLabs(data.labs, phase);
+      activePhase = phase;
+      renderLabs(data.labs, activePhase);
     });
     return button;
   });
-  renderLabs(data.labs, phases[0]);
+  get("lab-search").addEventListener("input", () => renderLabs(data.labs, activePhase));
+  renderLabs(data.labs, activePhase);
   get("remaining").addEventListener("input", () => forecast(data.throughput));
   forecast(data.throughput);
 } catch {
-  get("lab-list").textContent = "Материалдарды жүктеу мүмкін болмады.";
+  get("lab-list").textContent = "Тізім жүктелмеді. Word файлдарын жоғарыдағы ZIP батырмасынан жүктеуге болады.";
 }
 
 try {
