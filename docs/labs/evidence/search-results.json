@@ -1,0 +1,909 @@
+{
+  "baseline": [
+    {
+      "query": "Абай жолы",
+      "expected": [
+        1
+      ],
+      "found": [
+        1
+      ],
+      "ok": true,
+      "ms": 0.0177
+    },
+    {
+      "query": "Қара сөздер",
+      "expected": [
+        2
+      ],
+      "found": [
+        2
+      ],
+      "ok": true,
+      "ms": 0.0104
+    },
+    {
+      "query": "Көшпенділер",
+      "expected": [
+        3
+      ],
+      "found": [
+        3
+      ],
+      "ok": true,
+      "ms": 0.0079
+    },
+    {
+      "query": "Ақ боз үй",
+      "expected": [
+        7
+      ],
+      "found": [
+        7
+      ],
+      "ok": true,
+      "ms": 0.0086
+    },
+    {
+      "query": "Қан мен тер",
+      "expected": [
+        9
+      ],
+      "found": [
+        9
+      ],
+      "ok": true,
+      "ms": 0.0336
+    },
+    {
+      "query": "Ботагөз",
+      "expected": [
+        11
+      ],
+      "found": [
+        11
+      ],
+      "ok": true,
+      "ms": 0.0071
+    },
+    {
+      "query": "Әуезов",
+      "expected": [
+        1
+      ],
+      "found": [
+        1
+      ],
+      "ok": true,
+      "ms": 0.007
+    },
+    {
+      "query": "Есенберлин",
+      "expected": [
+        3
+      ],
+      "found": [
+        3
+      ],
+      "ok": true,
+      "ms": 0.0067
+    },
+    {
+      "query": "Соқпақбаев",
+      "expected": [
+        5
+      ],
+      "found": [
+        5
+      ],
+      "ok": true,
+      "ms": 0.019
+    },
+    {
+      "query": "Момышұлы",
+      "expected": [
+        4
+      ],
+      "found": [
+        4
+      ],
+      "ok": true,
+      "ms": 0.0064
+    },
+    {
+      "query": "Нұрпейісов",
+      "expected": [
+        9
+      ],
+      "found": [
+        9
+      ],
+      "ok": true,
+      "ms": 0.0062
+    },
+    {
+      "query": "Мұратбеков",
+      "expected": [
+        12
+      ],
+      "found": [
+        12
+      ],
+      "ok": true,
+      "ms": 0.0062
+    },
+    {
+      "query": "Абай жол",
+      "expected": [
+        1
+      ],
+      "found": [
+        1
+      ],
+      "ok": true,
+      "ms": 0.0075
+    },
+    {
+      "query": "Кошпенділер",
+      "expected": [
+        3
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.0068
+    },
+    {
+      "query": "Ак боз үй",
+      "expected": [
+        7
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.0074
+    },
+    {
+      "query": "Кыз Жибек",
+      "expected": [
+        8
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.0072
+    },
+    {
+      "query": "Кішкентай ханзда",
+      "expected": [
+        6
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.0075
+    },
+    {
+      "query": "Ботагоз",
+      "expected": [
+        11
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.0065
+    },
+    {
+      "query": "достық пен жауапкершілік",
+      "expected": [
+        6
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.008
+    },
+    {
+      "query": "қазақ хандығы",
+      "expected": [
+        3
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.0073
+    },
+    {
+      "query": "мектептегі Қожа",
+      "expected": [
+        5
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.0071
+    },
+    {
+      "query": "ашаршылық пен қуғын",
+      "expected": [
+        7
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.0075
+    },
+    {
+      "query": "Арал балықшылар",
+      "expected": [
+        9
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.0072
+    },
+    {
+      "query": "соғыс жылдарында балалар",
+      "expected": [
+        12
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.0076
+    },
+    {
+      "query": "Гарри Поттер",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.007
+    },
+    {
+      "query": "Сақиналар әміршісі",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.0074
+    },
+    {
+      "query": "Python бағдарламалау",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.0077
+    },
+    {
+      "query": "Алгебра оқулығы",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.0069
+    },
+    {
+      "query": "Нобель сыйлығы каталогы",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.0073
+    },
+    {
+      "query": "Шерлок Холмс",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.0071
+    }
+  ],
+  "fuzzy": [
+    {
+      "query": "Абай жолы",
+      "expected": [
+        1
+      ],
+      "found": [
+        1
+      ],
+      "ok": true,
+      "ms": 0.4367
+    },
+    {
+      "query": "Қара сөздер",
+      "expected": [
+        2
+      ],
+      "found": [
+        2
+      ],
+      "ok": true,
+      "ms": 0.3523
+    },
+    {
+      "query": "Көшпенділер",
+      "expected": [
+        3
+      ],
+      "found": [
+        3
+      ],
+      "ok": true,
+      "ms": 0.2552
+    },
+    {
+      "query": "Ақ боз үй",
+      "expected": [
+        7
+      ],
+      "found": [
+        7
+      ],
+      "ok": true,
+      "ms": 0.2792
+    },
+    {
+      "query": "Қан мен тер",
+      "expected": [
+        9
+      ],
+      "found": [
+        9
+      ],
+      "ok": true,
+      "ms": 0.2958
+    },
+    {
+      "query": "Ботагөз",
+      "expected": [
+        11
+      ],
+      "found": [
+        11
+      ],
+      "ok": true,
+      "ms": 0.2066
+    },
+    {
+      "query": "Әуезов",
+      "expected": [
+        1
+      ],
+      "found": [
+        1
+      ],
+      "ok": true,
+      "ms": 0.1922
+    },
+    {
+      "query": "Есенберлин",
+      "expected": [
+        3
+      ],
+      "found": [
+        3
+      ],
+      "ok": true,
+      "ms": 0.2669
+    },
+    {
+      "query": "Соқпақбаев",
+      "expected": [
+        5
+      ],
+      "found": [
+        5
+      ],
+      "ok": true,
+      "ms": 0.2645
+    },
+    {
+      "query": "Момышұлы",
+      "expected": [
+        4
+      ],
+      "found": [
+        4
+      ],
+      "ok": true,
+      "ms": 0.1956
+    },
+    {
+      "query": "Нұрпейісов",
+      "expected": [
+        9
+      ],
+      "found": [
+        9
+      ],
+      "ok": true,
+      "ms": 0.2547
+    },
+    {
+      "query": "Мұратбеков",
+      "expected": [
+        12
+      ],
+      "found": [
+        12
+      ],
+      "ok": true,
+      "ms": 0.2552
+    },
+    {
+      "query": "Абай жол",
+      "expected": [
+        1
+      ],
+      "found": [
+        1
+      ],
+      "ok": true,
+      "ms": 0.2585
+    },
+    {
+      "query": "Кошпенділер",
+      "expected": [
+        3
+      ],
+      "found": [
+        3
+      ],
+      "ok": true,
+      "ms": 0.2543
+    },
+    {
+      "query": "Ак боз үй",
+      "expected": [
+        7
+      ],
+      "found": [
+        7
+      ],
+      "ok": true,
+      "ms": 0.2725
+    },
+    {
+      "query": "Кыз Жибек",
+      "expected": [
+        8
+      ],
+      "found": [
+        8
+      ],
+      "ok": true,
+      "ms": 0.2932
+    },
+    {
+      "query": "Кішкентай ханзда",
+      "expected": [
+        6
+      ],
+      "found": [
+        6
+      ],
+      "ok": true,
+      "ms": 0.3559
+    },
+    {
+      "query": "Ботагоз",
+      "expected": [
+        11
+      ],
+      "found": [
+        11
+      ],
+      "ok": true,
+      "ms": 0.208
+    },
+    {
+      "query": "достық пен жауапкершілік",
+      "expected": [
+        6
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.4423
+    },
+    {
+      "query": "қазақ хандығы",
+      "expected": [
+        3
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.3199
+    },
+    {
+      "query": "мектептегі Қожа",
+      "expected": [
+        5
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.3238
+    },
+    {
+      "query": "ашаршылық пен қуғын",
+      "expected": [
+        7
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.3772
+    },
+    {
+      "query": "Арал балықшылар",
+      "expected": [
+        9
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.3298
+    },
+    {
+      "query": "соғыс жылдарында балалар",
+      "expected": [
+        12
+      ],
+      "found": [],
+      "ok": false,
+      "ms": 0.4183
+    },
+    {
+      "query": "Гарри Поттер",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.329
+    },
+    {
+      "query": "Сақиналар әміршісі",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.3704
+    },
+    {
+      "query": "Python бағдарламалау",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.3947
+    },
+    {
+      "query": "Алгебра оқулығы",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.4094
+    },
+    {
+      "query": "Нобель сыйлығы каталогы",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.4146
+    },
+    {
+      "query": "Шерлок Холмс",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.2664
+    }
+  ],
+  "tfidf": [
+    {
+      "query": "Абай жолы",
+      "expected": [
+        1
+      ],
+      "found": [
+        1,
+        2
+      ],
+      "ok": true,
+      "ms": 0.6886
+    },
+    {
+      "query": "Қара сөздер",
+      "expected": [
+        2
+      ],
+      "found": [
+        2
+      ],
+      "ok": true,
+      "ms": 0.3968
+    },
+    {
+      "query": "Көшпенділер",
+      "expected": [
+        3
+      ],
+      "found": [
+        3
+      ],
+      "ok": true,
+      "ms": 0.3167
+    },
+    {
+      "query": "Ақ боз үй",
+      "expected": [
+        7
+      ],
+      "found": [
+        7
+      ],
+      "ok": true,
+      "ms": 0.2567
+    },
+    {
+      "query": "Қан мен тер",
+      "expected": [
+        9
+      ],
+      "found": [
+        9,
+        5,
+        3
+      ],
+      "ok": true,
+      "ms": 0.3186
+    },
+    {
+      "query": "Ботагөз",
+      "expected": [
+        11
+      ],
+      "found": [
+        11
+      ],
+      "ok": true,
+      "ms": 0.3163
+    },
+    {
+      "query": "Әуезов",
+      "expected": [
+        1
+      ],
+      "found": [
+        1
+      ],
+      "ok": true,
+      "ms": 0.2421
+    },
+    {
+      "query": "Есенберлин",
+      "expected": [
+        3
+      ],
+      "found": [
+        3
+      ],
+      "ok": true,
+      "ms": 0.2296
+    },
+    {
+      "query": "Соқпақбаев",
+      "expected": [
+        5
+      ],
+      "found": [
+        5
+      ],
+      "ok": true,
+      "ms": 0.3694
+    },
+    {
+      "query": "Момышұлы",
+      "expected": [
+        4
+      ],
+      "found": [
+        4
+      ],
+      "ok": true,
+      "ms": 0.2594
+    },
+    {
+      "query": "Нұрпейісов",
+      "expected": [
+        9
+      ],
+      "found": [
+        9
+      ],
+      "ok": true,
+      "ms": 0.235
+    },
+    {
+      "query": "Мұратбеков",
+      "expected": [
+        12
+      ],
+      "found": [
+        12
+      ],
+      "ok": true,
+      "ms": 0.2784
+    },
+    {
+      "query": "Абай жол",
+      "expected": [
+        1
+      ],
+      "found": [
+        1,
+        2
+      ],
+      "ok": true,
+      "ms": 0.2543
+    },
+    {
+      "query": "Кошпенділер",
+      "expected": [
+        3
+      ],
+      "found": [
+        3
+      ],
+      "ok": true,
+      "ms": 0.2342
+    },
+    {
+      "query": "Ак боз үй",
+      "expected": [
+        7
+      ],
+      "found": [
+        7
+      ],
+      "ok": true,
+      "ms": 0.2202
+    },
+    {
+      "query": "Кыз Жибек",
+      "expected": [
+        8
+      ],
+      "found": [
+        8,
+        10
+      ],
+      "ok": true,
+      "ms": 0.249
+    },
+    {
+      "query": "Кішкентай ханзда",
+      "expected": [
+        6
+      ],
+      "found": [
+        6
+      ],
+      "ok": true,
+      "ms": 0.3057
+    },
+    {
+      "query": "Ботагоз",
+      "expected": [
+        11
+      ],
+      "found": [
+        11,
+        7
+      ],
+      "ok": true,
+      "ms": 0.2317
+    },
+    {
+      "query": "достық пен жауапкершілік",
+      "expected": [
+        6
+      ],
+      "found": [
+        6,
+        2
+      ],
+      "ok": true,
+      "ms": 0.2882
+    },
+    {
+      "query": "қазақ хандығы",
+      "expected": [
+        3
+      ],
+      "found": [
+        3,
+        7,
+        6
+      ],
+      "ok": true,
+      "ms": 0.2305
+    },
+    {
+      "query": "мектептегі Қожа",
+      "expected": [
+        5
+      ],
+      "found": [
+        5
+      ],
+      "ok": true,
+      "ms": 0.2525
+    },
+    {
+      "query": "ашаршылық пен қуғын",
+      "expected": [
+        7
+      ],
+      "found": [
+        7
+      ],
+      "ok": true,
+      "ms": 0.2808
+    },
+    {
+      "query": "Арал балықшылар",
+      "expected": [
+        9
+      ],
+      "found": [
+        9
+      ],
+      "ok": true,
+      "ms": 0.2361
+    },
+    {
+      "query": "соғыс жылдарында балалар",
+      "expected": [
+        12
+      ],
+      "found": [
+        12
+      ],
+      "ok": true,
+      "ms": 0.4481
+    },
+    {
+      "query": "Гарри Поттер",
+      "expected": [],
+      "found": [
+        9
+      ],
+      "ok": false,
+      "ms": 0.2484
+    },
+    {
+      "query": "Сақиналар әміршісі",
+      "expected": [],
+      "found": [
+        12
+      ],
+      "ok": false,
+      "ms": 0.23
+    },
+    {
+      "query": "Python бағдарламалау",
+      "expected": [],
+      "found": [
+        6
+      ],
+      "ok": false,
+      "ms": 0.2265
+    },
+    {
+      "query": "Алгебра оқулығы",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.2459
+    },
+    {
+      "query": "Нобель сыйлығы каталогы",
+      "expected": [],
+      "found": [
+        3
+      ],
+      "ok": false,
+      "ms": 0.2299
+    },
+    {
+      "query": "Шерлок Холмс",
+      "expected": [],
+      "found": [],
+      "ok": true,
+      "ms": 0.207
+    }
+  ]
+}

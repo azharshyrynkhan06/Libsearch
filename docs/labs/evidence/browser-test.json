@@ -1,0 +1,56 @@
+[
+  [
+    "UAT-01",
+    "PASS",
+    "Chromium · local static build",
+    0.45
+  ],
+  [
+    "UAT-02",
+    "PASS",
+    "Chromium · local static build",
+    0.19
+  ],
+  [
+    "UAT-03",
+    "PASS",
+    "Chromium · local static build",
+    0.18
+  ],
+  [
+    "UAT-04",
+    "PASS",
+    "Chromium · local static build",
+    0.17
+  ],
+  [
+    "UAT-05",
+    "PASS",
+    "Chromium · local static build",
+    0.21
+  ],
+  [
+    "UAT-06",
+    "PASS",
+    "Chromium · local static build",
+    0.13
+  ],
+  [
+    "UAT-07",
+    "PASS",
+    "Chromium · local static build",
+    0.09
+  ],
+  [
+    "UAT-08",
+    "PASS",
+    "Chromium · local static build",
+    0.08
+  ],
+  [
+    "UAT-09",
+    "PASS",
+    "Chromium · local static build",
+    0.11
+  ]
+]
