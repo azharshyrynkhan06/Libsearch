@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="LibSearch жобасының жоспары, бюджеті, тесттері және қорғау материалдары.">
+<title>Жоба портфолиосы — LibSearch</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="project.css">
+<script type="module" src="project.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Негізгі мазмұнға өту</a>
+<header><nav class="wrap"><a class="brand" href="./"><span class="logo" aria-hidden="true"></span> <span>Lib<span class="brand-accent">Search</span></span></a><div class="nav-items"><a href="./#catalog">Каталог</a><a href="./#reservations">Брондарым</a><a href="project.html" aria-current="page">Жоба</a></div></nav></header>
+<main id="main-content" tabindex="-1" class="wrap portfolio">
+<section class="project-hero">
+<div><p class="eyebrow">IT-ЖОБАЛАРДЫ БАСҚАРУ</p><h1>LibSearch жобасы</h1><p>Кітапханаға арналған сайттың жоспары, жұмыс нәтижелері және қорғау материалдары.</p>
+<div class="project-actions"><a class="primary" href="./#catalog">Каталогты ашу</a><a class="secondary source-link" href="LibSearch.zip" download>Жобаны жүктеу</a></div></div>
+<div class="project-summary"><div><strong id="book-count">…</strong><span>каталогтағы кітап</span></div><div><strong id="work-count">…</strong><span>зертханалық тақырып</span></div><div><strong id="check-count">…</strong><span>автоматты тексерістен өтті</span></div></div>
+</section>
+<section class="project-section" aria-labelledby="materials">
+<div class="section-heading"><h2 id="materials">Зертханалық жұмыстар</h2><p>Әр тақырыпқа LibSearch-тегі шешім мен оны тексеру жолы берілген.</p></div>
+<div class="phase-tabs" id="phases" aria-label="Жоба кезеңдері"></div>
+<div id="lab-list" class="lab-list" aria-live="polite">Материалдар жүктеліп жатыр…</div>
+</section>
+<section class="project-section" aria-labelledby="models">
+<div class="section-heading"><h2 id="models">Жоспарлау құралдары</h2><p>Бастапқы мәндер оқу жобасына арналған болжам ретінде алынған.</p></div>
+<div class="project-grid">
+<article class="project-panel" id="finance"><h3>Жылдық бюджет</h3><p>Шығын мен брон көлемі өзгергенде, бір бронның құны қалай өзгереді?</p>
+<label>Жылдық жалпы шығын, ₸ <input id="cost" type="number" min="0" max="100000000" step="1" value="180000"></label>
+<label>Жылдық брон саны <input id="volume" type="number" min="1" max="10000000" step="1" value="1200"></label>
+<output id="budget-result" for="cost volume" aria-live="polite"></output></article>
+<article class="project-panel" id="forecast"><h3>Мерзім болжамы</h3><p>Модельдеу үшін бір аптада аяқталатын тапсырмалардың оқу үлгісі алынды. Жоба тарихы жиналғанда осы мәндерді ауыстыруға болады.</p>
+<label>Қалған тапсырма саны <input id="remaining" type="number" min="1" max="120" step="1" value="18"></label>
+<output id="forecast-result" for="remaining" aria-live="polite"></output><p class="small">P50 және P85 — модельде тиісті жұмыстар тиісінше 50% және 85% жағдайда аяқталған мерзімдер.</p></article>
+</div>
+</section>
+<section class="project-section" aria-labelledby="proof">
+<div class="section-heading"><h2 id="proof">Тексеру және қорғау</h2><p id="status-evidence"></p></div>
+<div class="project-grid">
+<article class="project-panel"><h3>Автоматты тексеріс</h3><ul id="checks" class="check-list"></ul></article>
+<article class="project-panel"><h3>Демонстрация реті</h3><ol class="check-list"><li>Каталогта «Абай» деп ізде.</li><li>«Абай жолы» карточкасын ашып, бронды раста.</li><li>«Брондарым» бөлімін ашып, бетті жаңарт.</li><li>Броннан бас тарт және дана санының қалпына келгенін көрсет.</li><li>«Жоба» бетінен бюджет пен тәуекелдерді түсіндір.</li></ol></article>
+</div>
+</section>
+</main>
+<footer class="wrap"><a class="brand" href="./">LibSearch</a><span>Кітапхана кітаптарын іздеу және брондау жүйесі</span><a href="LibSearch.zip" class="source-link" download>Бастапқы код пен нұсқаулық</a></footer>
+</body>
+</html>
