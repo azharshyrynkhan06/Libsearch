@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { catalog } from '@/lib/catalog';
+import { circulationRows, waitlistRows } from '@/lib/staff-data';
 import { cookieName, currentUser, digest, hashPassword, newSession, sessionSeconds, verifyPassword } from '@/lib/auth';
 import { active, changeCopy, circulation, cleanExpired, Fault, reserve, transition } from '@/lib/circulation';
 
@@ -15,6 +16,9 @@ const credentials = z.object({email,password:z.string().min(12).max(128)});
 const bookInput = z.object({
   title:text(220), author:text(160), category:text(80), language:text(50),
   description:z.string().trim().max(4000).default(''), isbn:z.string().regex(/^[\dX-]{10,17}$/i).optional(),
+  titleRu:text(220).optional(), titleEn:text(220).optional(),
+  descriptionRu:text(4000).optional(), descriptionEn:text(4000).optional(),
+  firstPublishedYear:z.int().min(1).max(2100).optional(),
   publisher:text(120).optional(), year:z.int().min(1).max(2100).optional(),
   pages:z.int().min(1).max(100000).optional(), format:text(50).default('Қағаз'),
 });
@@ -105,37 +109,47 @@ async function get(req:NextRequest,path:string[]) {
     }
     case 'waitlist': {
       const user = await requireUser();
-      const entries = await db.waitlist.findMany({where:{userId:user.id},include:{book:{select:{id:true,title:true}}},take:50});
-      return json(await Promise.all(entries.map(async entry => ({
-        ...entry, position:1+await db.waitlist.count({where:{bookId:entry.bookId,OR:[{createdAt:{lt:entry.createdAt}},{createdAt:entry.createdAt,userId:{lt:user.id}}]}}),
-      }))));
+      await cleanExpired();
+      return json(await waitlistRows(user.id));
     }
     case 'librarian':
       await requireUser(staff);
       await cleanExpired();
+      if (item==='circulation') return json(await circulationRows(query));
+      if (item==='waitlist') return json(await waitlistRows());
+      if (item==='copies') return json(await db.bookCopy.findMany({
+        where:{status:'AVAILABLE',book:{archivedAt:null,title:{contains:query.get('q')?.slice(0,100)??'',mode:'insensitive'}}},
+        include:{book:{select:{title:true}},branch:true}, orderBy:{inventory:'asc'}, take:40,
+      }));
       return json(await db.reservation.findMany({
         where:{status:{in:['CONFIRMED','READY','ISSUED']},...(query.get('code')?{code:query.get('code')!.trim().toUpperCase()}: {})},
         include:{copy:{include:{book:true,branch:true}},loan:true,user:{select:{name:true}}},orderBy:{createdAt:'desc'},take:120,
       }));
     case 'admin': {
       await requireUser(['ADMIN']);
+      if (item==='circulation' || item==='waitlist') {
+        await cleanExpired();
+        return json(item==='circulation' ? await circulationRows(query) : await waitlistRows(undefined,query.get('reader')||undefined));
+      }
       if (item==='stats') {
         await cleanExpired();
         const days = Math.max(1,Math.min(365,Number(query.get('days')) || 30));
         const since = new Date(Date.now()-days*86_400_000);
-        const [summary, categories, reservations, audit, reviews, settings, timeline] = await Promise.all([
+        const [summary, categories, reservations, audit, reviews, settings, favoriteCount, collectionCount, reviewCount, avgRating, timeline] = await Promise.all([
           stats(),db.book.groupBy({by:['category'],where:{archivedAt:null},_count:true}),
           db.reservation.groupBy({by:['status'],where:{createdAt:{gte:since}},_count:true}),
           db.auditLog.findMany({orderBy:{createdAt:'desc'},take:20}),
           db.review.findMany({where:{approved:false},include:{book:{select:{title:true}}},take:30}),
           db.setting.findMany(),
+          db.favorite.count(),db.collection.count(),db.review.count(),
+          db.review.aggregate({where:{approved:true},_avg:{rating:true}}),
           db.$queryRaw<{day:string;count:number}[]>`
             SELECT to_char(date_trunc('day', "createdAt"),'YYYY-MM-DD') AS day, count(*)::integer AS count
             FROM "Reservation" WHERE "createdAt" >= ${since}
             GROUP BY 1 ORDER BY 1
           `,
         ]);
-        return json({summary,categories,reservations,audit,reviews,settings,timeline});
+        return json({summary,categories,reservations,audit,reviews,settings,timeline,favoriteCount,collectionCount,reviewCount,avgRating:avgRating._avg.rating});
       }
       if (item==='export') {
         const days=Math.max(1,Math.min(365,Number(query.get('days')) || 30));
@@ -147,6 +161,25 @@ async function get(req:NextRequest,path:string[]) {
         return new Response('\ufeff'+payload.map(r=>r.map(csv).join(',')).join('\r\n'),{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="libsearch.csv"','Cache-Control':'no-store'}});
       }
       if (item==='books' && !sub) return json(await catalog(query));
+      if(item==='review-history') {
+        const page=Math.max(1,Math.min(10000,Number.parseInt(query.get('page')??'1',10)||1));
+        const where={approved:true};
+        const [items,total]=await db.$transaction([
+          db.review.findMany({where,select:{id:true,rating:true,comment:true,book:{select:{title:true}},user:{select:{name:true}}},orderBy:[{createdAt:'desc'},{id:'desc'}],skip:(page-1)*40,take:40}),
+          db.review.count({where}),
+        ]);
+        return json({items,total,take:40});
+      }
+      if(item==='readers') {
+        const search=query.get('q')?.trim().slice(0,100);
+        const page=Math.max(1,Math.min(10000,Number.parseInt(query.get('page')??'1',10)||1));
+        const where:Prisma.UserWhereInput={role:'READER',...(search?{OR:[{name:{contains:search,mode:'insensitive'}},{email:{contains:search,mode:'insensitive'}}]}:{})};
+        const [rows,total]=await db.$transaction([
+          db.user.findMany({where,select:{id:true,name:true,email:true,role:true},orderBy:[{name:'asc'},{id:'asc'}],skip:(page-1)*40,take:40}),
+          db.user.count({where}),
+        ]);
+        return json({items:rows,total,page,take:40});
+      }
       if(item==='users') return json(await db.user.findMany({
         select:{id:true,name:true,email:true,role:true},
         where:query.get('q')?{email:{contains:query.get('q')!.slice(0,100),mode:'insensitive'}}:{},
@@ -286,14 +319,14 @@ async function mutate(req:NextRequest,path:string[]) {
     await db.favorite.deleteMany({where:{userId,bookId:item}});return json(null);
   }
   if (area==='waitlist' && method==='POST') {
-    const {bookId}=validBody(z.object({bookId:id}),body);
+    const {bookId,branchId}=validBody(z.object({bookId:id,branchId:id.optional()}),body);
     await cleanExpired();
     await circulation(async tx => {
-      const book=await tx.book.findFirst({where:{id:bookId,archivedAt:null},include:{copies:{select:{status:true}}}});
+      const book=await tx.book.findFirst({where:{id:bookId,archivedAt:null},include:{copies:{where:{branchId},select:{status:true}}}});
       if (!book || !book.copies.some(copy=>['HELD','ISSUED','AVAILABLE'].includes(copy.status))) throw new Fault(404,'NOT_FOUND');
       if (book.copies.some(copy=>copy.status==='AVAILABLE')) throw new Fault(409,'AVAILABLE');
       if (await tx.reservation.findFirst({where:{userId,status:{in:['CONFIRMED','READY','ISSUED']},copy:{bookId}}})) throw new Fault(409,'DUPLICATE');
-      await tx.waitlist.upsert({where:{userId_bookId:{userId,bookId}},update:{},create:{userId,bookId}});
+      await tx.waitlist.upsert({where:{userId_bookId:{userId,bookId}},update:{},create:{userId,bookId,branchId}});
     });
     return json(null,201);
   }
@@ -349,7 +382,9 @@ async function mutate(req:NextRequest,path:string[]) {
           pages:fields.pages ?? null,archivedAt:archived?new Date():null,
           ...(coverId?{coverUrl:`https://covers.openlibrary.org/b/id/${coverId}-M.jpg?default=false`}:{}),
           ...(sourceKey?{sourceUrl:'https://openlibrary.org'+sourceKey}:{})};
-        const book=sub ? await tx.book.update({where:{id:sub},data}) : await tx.book.create({data:{...data,slug:randomUUID()}});
+        const current=sub?await tx.book.findUnique({where:{id:sub},select:{isbn:true,publisher:true,year:true,pages:true}}):null;
+        const editionChanged=current&&(['isbn','publisher','year','pages'] as const).some(key=>current[key]!==data[key]);
+        const book=sub ? await tx.book.update({where:{id:sub},data:{...data,...(editionChanged?{editionTitle:null,editionUrl:null}:{})}}) : await tx.book.create({data:{...data,slug:randomUUID()}});
         if (copyCount && branchId) await tx.bookCopy.createMany({data:Array.from({length:copyCount},()=>({bookId:book.id,branchId,shelf,inventory:randomUUID()}))});
         await tx.auditLog.create({data:{actorId:userId,action:archived?'archive-book':sub?'edit-book':'add-book',entityId:book.id}});
         return book;

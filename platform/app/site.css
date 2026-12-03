@@ -166,3 +166,11 @@ dialog::backdrop{background:#0b1814a3}
 @media print{.site-header,.site-footer,.mobile-bar,.button,.tabs{display:none!important}body{background:white;color:black}.wrap{width:100%}.panel{border:0}}
 .demo-note{font-size:.87rem;margin-top:12px;margin-bottom:0}
 .demo-note+.stats{margin-top:7px}
+.password-field{display:grid;position:relative}
+.password-field input{width:100%;padding-inline-end:46px}
+.password-field button{position:absolute;inset-inline-end:2px;inset-block:1px;display:grid;place-items:center;width:42px;color:var(--muted);border-radius:7px}
+.password-field button:hover{background:var(--soft)}
+.staff-record { display: flex; gap: 1rem; align-items: center; }
+.staff-cover { width: 3.5rem; flex: 0 0 3.5rem; }
+.staff-cover .cover-fallback { padding: .3rem; }
+.staff-cover .cover-fallback strong, .staff-cover .cover-fallback small { display: none; }

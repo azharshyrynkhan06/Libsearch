@@ -12,7 +12,7 @@ export async function catalog(query: URLSearchParams, limit?:number) {
   const where:Prisma.BookWhereInput = {
     archivedAt:null,
     AND: q ? q.split(/\s+/).map(term => ({
-      OR:[...(['title','author','publisher','category','description'] as const).map(field => ({[field]:{contains:term,mode:'insensitive' as const}})),
+      OR:[...(['title','titleRu','titleEn','author','publisher','category','description','descriptionRu','descriptionEn'] as const).map(field => ({[field]:{contains:term,mode:'insensitive' as const}})),
           {isbn:{contains:isbn}}, ...(Number.isInteger(Number(term)) ? [{year:Number(term)}] : [])],
     })) : undefined,
     category:query.get('category') || undefined, language:query.get('language') || undefined,
@@ -24,8 +24,8 @@ export async function catalog(query: URLSearchParams, limit?:number) {
   const branchId = query.get('branch') || undefined;
   if (availability === 'yes') where.copies = {some:{status:'AVAILABLE',branchId}};
   else if (availability === 'no') {
-    where.copies = {none:{status:'AVAILABLE',branchId},...(branchId ? {some:{branchId}} : {})};
-  } else if (branchId) where.copies = {some:{branchId}};
+    where.copies = {none:{status:'AVAILABLE',branchId},...(branchId ? {some:{branchId,status:{not:'REMOVED'}}} : {})};
+  } else if (branchId) where.copies = {some:{branchId,status:{not:'REMOVED'}}};
   const order:Prisma.BookOrderByWithRelationInput = ({
     newest:{createdAt:'desc'}, name:{title:'asc'}, 'name-desc':{title:'desc'},
     year:{year:{sort:'desc',nulls:'last'}}, popular:{favorites:{_count:'desc'}},rating:{reviews:{_count:'desc'}},
