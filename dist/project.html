@@ -14,14 +14,27 @@
 <header><nav class="wrap"><a class="brand" href="./"><span class="logo" aria-hidden="true"></span> <span>Lib<span class="brand-accent">Search</span></span></a><div class="nav-items"><a href="./#catalog">Каталог</a><a href="./#reservations">Брондарым</a><a href="project.html" aria-current="page">Жоба</a></div></nav></header>
 <main id="main-content" tabindex="-1" class="wrap portfolio">
 <section class="project-hero">
-<div><p class="eyebrow">IT-ЖОБАЛАРДЫ БАСҚАРУ</p><h1>LibSearch жобасы</h1><p>Кітапханаға арналған сайттың жоспары, жұмыс нәтижелері және қорғау материалдары.</p>
-<div class="project-actions"><a class="primary" href="./#catalog">Каталогты ашу</a><a class="secondary source-link" href="LibSearch.zip" download>Жобаны жүктеу</a></div></div>
+<div><p class="hero-kicker">IT-жобаларды басқару</p><h1>LibSearch <em>жоба портфолиосы</em></h1><p>Кітапхана сервисінің идеядан жариялауға дейінгі жұмыстары, сынақтары және қорғау материалдары.</p>
+<div class="project-actions"><a class="primary" href="#materials">Зертханаларды қарау</a><a class="secondary" href="https://github.com/azharshyrynkhan06/Libsearch">GitHub-тағы код</a></div></div>
 <div class="project-summary"><div><strong id="book-count">…</strong><span>каталогтағы кітап</span></div><div><strong id="work-count">…</strong><span>зертханалық тақырып</span></div><div><strong id="check-count">…</strong><span>автоматты тексерістен өтті</span></div></div>
 </section>
 <section class="project-section" aria-labelledby="materials">
-<div class="section-heading"><h2 id="materials">Зертханалық жұмыстар</h2><p>Әр тақырыпқа LibSearch-тегі шешім мен оны тексеру жолы берілген.</p></div>
-<div class="phase-tabs" id="phases" aria-label="Жоба кезеңдері"></div>
-<div id="lab-list" class="lab-list" aria-live="polite">Материалдар жүктеліп жатыр…</div>
+<div class="section-heading materials-heading">
+  <div><h2 id="materials">Зертханалық жұмыстар</h2><p>Есепті ашып, қысқаша мазмұнын оқы немесе Word файлын жүкте.</p></div>
+  <a class="primary download-all" href="reports/LibSearch-Word-LZ-01-15.zip" download>15 есепті жүктеу · ZIP</a>
+</div>
+<div class="resource-grid" aria-label="Қосымша материалдар">
+  <a href="reports/evidence/financial-model.xlsx" download><span class="file-type">XLSX</span><strong>Қаржы моделі</strong></a>
+  <a href="reports/evidence/LibSearch-defense.pptx" download><span class="file-type">PPTX</span><strong>Қорғау презентациясы</strong></a>
+  <a href="reports/evidence/forecast.ipynb" download><span class="file-type">IPYNB</span><strong>Монте-Карло моделі</strong></a>
+</div>
+<p class="forecast-data"><a href="reports/evidence/throughput.csv" download>Монте-Карло моделінің бастапқы дерегі · CSV</a></p>
+<div class="lab-toolbar">
+  <div class="phase-tabs" id="phases" role="group" aria-label="Жоба кезеңдері"></div>
+  <label class="lab-search"><span class="sr">Зертханалық жұмысты іздеу</span><input id="lab-search" type="search" placeholder="Тақырып немесе нөмір" maxlength="100"></label>
+</div>
+<p class="lab-count" id="lab-count" role="status"></p>
+<div id="lab-list" class="lab-list">Материалдар жүктеліп жатыр…</div>
 </section>
 <section class="project-section" aria-labelledby="models">
 <div class="section-heading"><h2 id="models">Жоспарлау құралдары</h2><p>Бастапқы мәндер оқу жобасына арналған болжам ретінде алынған.</p></div>
@@ -43,6 +56,6 @@
 </div>
 </section>
 </main>
-<footer class="wrap"><a class="brand" href="./">LibSearch</a><span>Кітапхана кітаптарын іздеу және брондау жүйесі</span><a href="LibSearch.zip" class="source-link" download>Бастапқы код пен нұсқаулық</a></footer>
+<footer class="wrap"><a class="brand" href="./">LibSearch</a><span>Кітапхана кітаптарын іздеу және брондау жүйесі</span><a href="https://github.com/azharshyrynkhan06/Libsearch">GitHub-тағы код</a></footer>
 </body>
 </html>

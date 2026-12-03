@@ -1,6 +1,8 @@
 """LibSearch local server. Requires Python 3.10+ and no external packages."""
 import argparse
 import json
+from mimetypes import guess_type
+from shutil import copyfileobj
 import re
 import secrets
 import sqlite3
@@ -15,6 +17,8 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "dist"
 BOOKS = {book[0]: book[5] for book in json.loads((WEB / "books.json").read_text(encoding="utf-8"))}
 DATABASE = ROOT / "libsearch.sqlite3"
+REPORTS = ROOT / "docs" / "labs"
+REPORT_PATH = re.compile(r"/reports/(LibSearch-(?:LZ-(?:0[1-9]|1[0-5])\.docx|Word-LZ-01-15\.zip)|evidence/(?:financial-model\.xlsx|LibSearch-defense\.pptx|forecast\.ipynb|throughput\.csv))")
 
 
 def connect():
@@ -71,7 +75,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in {"/", "/index.html", "/project.html"}:
+        report = REPORT_PATH.fullmatch(path)
+        if report:
+            self.send_report(REPORTS / report[1])
+        elif path in {"/", "/index.html", "/project.html"}:
             page = "project.html" if path == "/project.html" else "index.html"
             content = (WEB / page).read_text(encoding="utf-8")
             payload = content.replace("<head>", '<head><meta name="libsearch-server" content="sqlite">', 1).encode()
@@ -89,6 +96,20 @@ class Handler(SimpleHTTPRequestHandler):
             super().do_GET()
         else:
             self.send_error(404)
+
+    def send_report(self, path):
+        try:
+            report = path.open("rb")
+        except FileNotFoundError:
+            self.send_error(404)
+            return
+        with report:
+            self.send_response(200)
+            self.send_header("Content-Type", guess_type(path.name)[0] or "application/octet-stream")
+            self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
+            self.send_header("Content-Length", str(path.stat().st_size))
+            self.end_headers()
+            copyfileobj(report, self.wfile)
 
     def change(self, cancel):
         match = re.fullmatch(r"/api/reservations/([0-9]{1,9})", urlsplit(self.path).path)

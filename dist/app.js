@@ -162,7 +162,7 @@ search.addEventListener("input", renderCatalog);
 $("search-form").addEventListener("submit", (event) => {
   event.preventDefault();
   renderCatalog();
-  $("result-count").scrollIntoView({ block: "nearest" });
+  $("catalog-results").scrollIntoView({ block: "start" });
 });
 $("available").addEventListener("change", renderCatalog);
 $("sort").addEventListener("change", renderCatalog);
@@ -223,6 +223,7 @@ async function initialize() {
       if (!stateResponse.ok) throw new Error("Database unavailable");
       updateState(await stateResponse.json());
     } else {
+      $("reservation-mode").hidden = false;
       try { reservations = localReservations(); }
       catch { toast("Браузердегі брон деректерін ашу мүмкін болмады."); }
     }

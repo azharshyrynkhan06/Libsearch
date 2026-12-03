@@ -16,20 +16,24 @@
   <div class="hero">
     <div class="hero-image" aria-hidden="true"></div>
     <div class="hero-content">
-      <div class="eyebrow">ЦИФРЛЫҚ КІТАПХАНА</div>
-      <h1>Келесі кітабыңды<br><em>осы жерден тап.</em></h1>
-      <p>Кітап қорын шол, қолда бар дананы тексер және алдын ала бронда.</p>
+      <p class="hero-kicker">Цифрлық кітапхана</p>
+      <h1>Келесі кітабыңды <em>осы жерден тап.</em></h1>
+      <p>Қазақ әдебиетін шол, сүйікті авторыңды ізде және қолда бар дананы алдын ала бронда.</p>
       <form id="search-form" role="search"><label class="sr" for="search">Кітапты іздеу</label><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="Кітап атауы немесе авторы" maxlength="160"><button>Іздеу</button></form>
     </div>
   </div>
-  <div class="catalog-head"><div><h2>Кітаптар каталогы</h2><p id="result-count" aria-live="polite"></p></div><div class="filters"><label><span class="sr">Қолжетімділігі</span><select id="available"><option value="all">Барлық күй</option><option value="yes">Қолда бар</option><option value="no">Қолда жоқ</option></select></label><label><span class="sr">Сұрыптау</span><select id="sort"><option value="default">Каталог реті</option><option value="title">Атауы бойынша</option><option value="year">Жылы бойынша</option></select></label></div></div>
+  <div class="catalog-head" id="catalog-results"><div><h2>Кітаптар каталогы</h2><p id="result-count" aria-live="polite"></p></div><div class="filters"><label><span class="sr">Қолжетімділігі</span><select id="available"><option value="all">Барлық күй</option><option value="yes">Қолда бар</option><option value="no">Қолда жоқ</option></select></label><label><span class="sr">Сұрыптау</span><select id="sort"><option value="default">Каталог реті</option><option value="title">Атауы бойынша</option><option value="year">Жылы бойынша</option></select></label></div></div>
   <div class="catalog-tools"><div id="categories" class="categories" aria-label="Санаттар"></div></div>
   <div id="books" class="grid"></div>
   <div id="empty" class="empty" hidden><span class="empty-icon" aria-hidden="true">⌕</span><h3>Кітап табылмады</h3><p>Іздеу сөзін өзгертіп көр немесе сүзгілерді тазала.</p><button id="reset" class="primary">Сүзгілерді тазалау</button></div>
+  <aside class="project-callout">
+    <div><h2>LibSearch қалай жасалды?</h2><p>15 зертханалық жұмыс, қаржы моделі және қорғау презентациясы.</p></div>
+    <a class="secondary" href="project.html#materials">Зертханалық жұмыстар</a>
+  </aside>
 </section>
-<section id="reservations" hidden><div class="reservation-head"><div class="eyebrow">ЖЕКЕ ТІЗІМ</div><h1>Брондарым</h1><p>Белсенді брондарды қарап, қажет болса бас тарта аласың.</p></div><div id="reservation-list"></div><div id="no-reservations" class="empty" hidden><span class="empty-icon" aria-hidden="true">▤</span><h3>Белсенді брон жоқ</h3><p>Каталогтан қолда бар кітапты таңдап, бронда.</p><a href="#catalog" class="primary">Каталогқа өту</a></div></section>
+<section id="reservations" hidden><div class="reservation-head"><h1>Брондарым</h1><p>Белсенді брондарды осы жерден қарап, бас тарта аласың.</p><p id="reservation-mode" class="reservation-mode" hidden>Демода брондар осы браузерде сақталады.</p></div><div id="reservation-list"></div><div id="no-reservations" class="empty" hidden><span class="empty-icon" aria-hidden="true">▤</span><h3>Белсенді брон жоқ</h3><p>Каталогтан қолда бар кітапты таңдап, бронда.</p><a href="#catalog" class="primary">Каталогқа өту</a></div></section>
 </main>
-<footer class="wrap"><a class="brand" href="#catalog">LibSearch</a><span>Кітапхана кітаптарын іздеу және брондау жүйесі</span><a id="source-download" href="LibSearch.zip" download>Жоба файлын жүктеу</a></footer>
+<footer class="wrap"><a class="brand" href="#catalog">LibSearch</a><span>Кітапхана кітаптарын іздеу және брондау жүйесі</span><a href="https://github.com/azharshyrynkhan06/Libsearch">GitHub-тағы код</a></footer>
 <dialog id="details" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body>
