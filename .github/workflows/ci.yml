@@ -15,3 +15,50 @@ jobs:
       - run: node --check dist/project.js
       - run: python -m json.tool dist/books.json
       - run: python scripts/status.py
+  platform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: platform
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: libsearch-ci
+          POSTGRES_DB: libsearch
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:libsearch-ci@localhost:5432/libsearch
+      APP_ORIGIN: http://localhost:3000
+      DEMO_ADMIN_PASSWORD: ci-only-admin-password
+      DEMO_LIBRARIAN_PASSWORD: ci-only-librarian-password
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: platform/package-lock.json
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run seed
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Exercise the production build
+        run: |
+          npm start > /tmp/libsearch-ci.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true' EXIT
+          for i in {1..30}; do
+            if curl -fsS "$APP_ORIGIN/api/stats" > /dev/null; then break; fi
+            sleep 2
+          done
+          npm run test:e2e || { cat /tmp/libsearch-ci.log; exit 1; }

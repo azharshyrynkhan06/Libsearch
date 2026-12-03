@@ -1,0 +1,39 @@
+{
+  "name": "libsearch-platform",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "vitest run tests/unit.test.ts",
+    "dev": "next dev",
+    "build": "prisma generate && next build --webpack",
+    "start": "next start",
+    "test:e2e": "playwright test",
+    "seed": "node --env-file-if-exists=.env prisma/seed.mjs",
+    "postinstall": "prisma generate",
+    "provision": "node --env-file-if-exists=.env prisma/provision-staff.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "@tailwindcss/postcss": "^4.3.5",
+    "lucide-react": "^1.87.0",
+    "motion": "^14.14.0",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.92.0",
+    "recharts": "^3.11.3",
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "prisma": "^6.19.3",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}
