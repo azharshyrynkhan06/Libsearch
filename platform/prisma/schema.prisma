@@ -56,6 +56,13 @@ model Book {
   author String
   category String
   description String @default("")
+  titleRu String?
+  titleEn String?
+  descriptionRu String?
+  descriptionEn String?
+  editionTitle String?
+  editionUrl String?
+  firstPublishedYear Int?
   isbn String? @unique
   publisher String?
   year Int?
@@ -80,6 +87,7 @@ model Branch {
   address String?
   hours String?
   copies BookCopy[]
+  waitlist Waitlist[]
 }
 model BookCopy {
   id String @id @default(cuid())
@@ -125,6 +133,8 @@ model Waitlist {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   bookId String
   book Book @relation(fields: [bookId], references: [id])
+  branchId String?
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   @@id([userId, bookId])
   @@index([bookId, createdAt])
@@ -168,6 +178,8 @@ model Notification {
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   text String
+  kind String?
+  reference String?
   read Boolean @default(false)
   createdAt DateTime @default(now())
   @@index([userId, createdAt])

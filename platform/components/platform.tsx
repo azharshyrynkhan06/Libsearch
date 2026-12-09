@@ -3,24 +3,29 @@
 import Link from 'next/link';
 import { ArrowUpRight, Bell, BookOpen, Bookmark, Check, ChevronDown, Heart, Library, List, Menu, Moon, Search, Sun, Users } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { BookAssistant } from './book-assistant';
 import { useForm } from 'react-hook-form';
 import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { tr, type Lang } from '@/locales';
+import { copyLabel, dateLabel, label, noticeLabel, profileLabel, roleLabel, tr, translated, type Lang, type T } from '@/locales';
+import { PasswordField } from './password-field';
 
 type User={id:string;name:string;email:string;role:'READER'|'LIBRARIAN'|'ADMIN'};
 type Branch={id:string;name:string;address?:string;hours?:string};
 type Review={id:string;rating:number;comment:string};
-type Copy={id:string;status:string;shelf?:string;branch:Branch};
-type Book={id:string;slug:string;title:string;author:string;description:string;category:string;language:string;format:string;isbn?:string;publisher?:string;year?:number;pages?:number;coverUrl?:string;sourceUrl?:string;copies?:Copy[];reviews?:Review[];_count?:{copies:number;reviews:number}};
+type Copy={id:string;status:string;shelf?:string;inventory?:string;branch:Branch};
+type Book={id:string;slug:string;title:string;author:string;description:string;category:string;language:string;format:string;isbn?:string;publisher?:string;year?:number;pages?:number;coverUrl?:string;sourceUrl?:string;editionUrl?:string;editionTitle?:string;firstPublishedYear?:number;titleRu?:string;titleEn?:string;descriptionRu?:string;descriptionEn?:string;copies?:Copy[];reviews?:Review[];_count?:{copies:number;reviews:number}};
 type Stats={books:number;readers:number;available:number;completed:number;holds:number;loans:number;overdue:number};
 type Group={category:string;_count:number};
 type Hold={id:string;code:string;status:string;expiresAt:string;copy:{book:Book;branch:Branch};loan?:{dueAt:string;returnedAt?:string};user?:{name:string}};
+type QueueRow={book:{id:string;title:string};branch?:Branch;position:number;createdAt:string;userId:string;user?:{name:string}};
 type Result={items:Book[];total:number;page:number;take:number;fuzzy?:boolean};
-type T=(kk:string,ru:string,en:string)=>string;
 const portfolio='https://azharshyrynkhan06.github.io/Libsearch/project.html#materials';
 const repo='https://github.com/azharshyrynkhan06/Libsearch';
 const errorMessages:Record<string,[string,string,string]>={
   BAD_CREDENTIALS:['Email немесе құпиясөз қате.','Неверный email или пароль.','Incorrect email or password.'],
+  ACTIVE_COPIES:['Белсенді брон немесе берілген дана бар.','Есть активная бронь или выданный экземпляр.','There is an active hold or a checked-out copy.'],
+  AVAILABLE:['Бос дана бар. Кітапты брондауға болады.','Есть свободный экземпляр. Книгу можно забронировать.','A copy is available to reserve.'],
+  TRANSITION:['Бұл әрекетке ағымдағы мәртебе мүмкіндік бермейді.','Операция недоступна для текущего статуса.','This action is unavailable for the current status.'],
   VALIDATION:['Өрістерді тексеріп, қайта енгіз.','Проверьте введённые данные.','Check the entered information.'],
   SIGN_IN:['Алдымен жүйеге кір.','Сначала войдите.','Please sign in first.'],
   FORBIDDEN:['Бұл әрекетке рұқсат жоқ.','Доступ запрещён.','You do not have access.'],
@@ -44,19 +49,28 @@ const change=(path:string, method:string, body?:unknown)=>api(path,{method,body:
 function feedback(error:unknown,t:T){
   return t(...(errorMessages[error instanceof Error?error.message:'']??['Әрекетті аяқтау мүмкін болмады. Қайта көр.','Не удалось выполнить действие.','Could not complete the action. Try again.']));
 }
-function useData<T>(path:string|null){
-  const [data,setData]=useState<T|null>(null);
-  const [error,setError]=useState<unknown>(null);
+function useData<T>(path:string|null,poll=0){
+  const [result,setResult]=useState<{path:string;data:T|null;error:unknown}|null>(null);
   const [revision,refresh]=useState(0);
   useEffect(()=>{
     if(!path)return;
     const controller=new AbortController();
-    api<T>(path,{signal:controller.signal}).then(value=>{setData(value);setError(null);}).catch(reason=>{if(!controller.signal.aborted){setError(reason);setData(null);}});
-    return ()=>controller.abort();
-  },[path,revision]);
-  return {data,error,refresh:()=>refresh(v=>v+1)};
+    let busy=false;
+    const load=()=>{
+      if(busy || controller.signal.aborted) return;
+      busy=true;
+      api<T>(path,{signal:controller.signal}).then(value=>{
+        if (!controller.signal.aborted) setResult({path,data:value,error:null});
+      }).catch(reason=>{if(!controller.signal.aborted)setResult({path,data:null,error:reason});}).finally(()=>{busy=false;});
+    };
+    load();
+    const timer=poll?setInterval(()=>{if(!document.hidden)load();},poll):undefined;
+    if(poll)window.addEventListener('focus',load);
+    return ()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',load);};
+  },[path,revision,poll]);
+  return {data:result?.path===path?result?.data??null:null,error:result?.path===path?result?.error:null,refresh:()=>refresh(v=>v+1)};
 }
-function Cover({book}:{book:Book}){
+function Cover({book}:{book:Pick<Book,'title'|'author'|'coverUrl'>}){
   const [failed,setFailed]=useState(false);
   return <div className="cover">
     <div className="cover-fallback" aria-hidden="true"><BookOpen size={26}/><strong>{book.title}</strong><small>{book.author}</small></div>
@@ -106,7 +120,7 @@ export function Platform({view,slug}:{view:string;slug?:string}){
                 {user&&<Link href="/account#notifications" className="icon desktop-tool" aria-label={t('Хабарландырулар','Уведомления','Notifications')}><Bell size={19}/></Link>}
         <select className="locale"  aria-label={t('Тіл','Язык','Language')} value={lang} onChange={e=>{const value=e.target.value as Lang;setLang(value);localStorage.setItem('ls_locale',value);}}><option value="kk">KZ</option><option value="ru">RU</option><option value="en">EN</option></select>
         <button className="icon" type="button" aria-label={t('Тақырыпты ауыстыру','Сменить тему','Toggle theme')} onClick={()=>{setDark(!dark);localStorage.setItem('ls_theme',dark?'light':'dark');}}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>
-        {user?<details className="profile-menu"><summary className="button outline">{user.name.split(' ')[0]}<ChevronDown size={15}/></summary><div>
+        {user?<details className="profile-menu"><summary className="button outline">{profileLabel(user.name,user.role,t)}<ChevronDown size={15}/></summary><div>
           <Link href="/account">{t('Жеке кабинет','Кабинет','Account')}</Link><Link href="/account#reservations">{t('Брондар','Брони','Reservations')}</Link>
           {user.role!=='READER'&&<Link href="/librarian">{t('Кітапханашы','Библиотекарь','Librarian')}</Link>}
           {user.role==='ADMIN'&&<Link href="/admin">{t('Басқару','Управление','Admin')}</Link>}
@@ -116,7 +130,7 @@ export function Platform({view,slug}:{view:string;slug?:string}){
     </div></header>
     <main id="content" className="wrap main">
       {view==='home'&&<Home t={t}/>}
-      {view==='catalog'&&<Catalog t={t}/>}
+      {view==='catalog'&&<><div className="book-assistant-launcher"><BookAssistant t={t}/></div><Catalog t={t}/></>}
       {view==='books'&&slug&&<BookPage t={t} slug={slug} user={user} announce={setNotice}/>}
       {(view==='login'||view==='register')&&<AuthForm t={t} register={view==='register'}/>}
       {view==='reset-password'&&<ResetForm t={t}/>}
@@ -141,8 +155,8 @@ export function Platform({view,slug}:{view:string;slug?:string}){
 function Card({book,t}:{book:Book;t:T}){
   const available=book._count?.copies??0;
   return <article className="book-card">
-    <Link className="cover-stage" href={'/books/'+book.slug} aria-label={book.title}><Cover book={book}/></Link>
-    <div className="book-card-body"><span className="meta">{book.category}{book.year?' · '+book.year:''}</span><h3><Link href={'/books/'+book.slug}>{book.title}</Link></h3><p>{book.author}</p>
+    <Link className="cover-stage" href={'/books/'+book.slug} aria-label={displayTitle(book,t)}><Cover book={book}/></Link>
+    <div className="book-card-body"><span className="meta">{label(book.category,t)}{book.year?' · '+book.year:''}</span><h3><Link href={'/books/'+book.slug}>{displayTitle(book,t)}</Link></h3><p>{book.author}</p>
       <span className={'pill '+(available?'yes':'neutral')}>{available?t(`${available} бос дана`,`${available} в наличии`,`${available} available`):t('Бос дана жоқ','Нет свободных','No available copies')}</span>
     </div>
   </article>;
@@ -161,7 +175,7 @@ function SearchBar({t,initial='',onSubmit}:{t:T;initial?:string;onSubmit:(q:stri
   return <form className="search-box" role="search" onSubmit={event=>{event.preventDefault();setOpen(false);onSubmit(query.trim());}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);}} onKeyDown={e=>{if(e.key==='Escape')setOpen(false);}}>
     <Search size={21} aria-hidden="true"/><input type="search" aria-label={t('Кітапты іздеу','Поиск книги','Find a book')} maxLength={120} placeholder={t('Атауы, авторы немесе ISBN','Название, автор или ISBN','Title, author or ISBN')} value={query} onFocus={()=>setOpen(true)} onChange={event=>{setQuery(event.target.value);setSuggestions([]);setOpen(true);}}/>
     <button className="button" type="submit">{t('Іздеу','Найти','Search')}</button>
-    {open&&query.trim().length>=2&&suggestions.length>0&&<ul className="suggestions">{suggestions.map(book=><li key={book.id}><Link href={'/books/'+book.slug}><Cover book={book}/><span><strong>{book.title}</strong><small>{book.author}</small></span></Link></li>)}</ul>}
+    {open&&query.trim().length>=2&&suggestions.length>0&&<ul className="suggestions">{suggestions.map(book=><li key={book.id}><Link href={'/books/'+book.slug}><Cover book={book}/><span><strong>{displayTitle(book,t)}</strong><small>{book.author}</small></span></Link></li>)}</ul>}
   </form>;
 }
 
@@ -189,7 +203,7 @@ function Home({t}:{t:T}){
         <Link className="browse-link" href="/catalog">{t('Каталогты қарау','Смотреть каталог','Browse the catalog')} <ArrowUpRight size={17}/></Link>
       </div>
       <div className="hero-visual"><img src="/library.jpg" alt={t('Жылы жарық түскен кітапхана','Библиотека в тёплом свете','A warmly lit library')}/>
-        {local?.items[0]&&<Link className="featured" href={'/books/'+local.items[0].slug}><Cover book={local.items[0]}/><span><small>{t('Аптаның кітабы','Книга недели','Book of the week')}</small><strong>{local.items[0].title}</strong><span className="pill yes">{t('Қолда бар','В наличии','Available')}</span></span></Link>}
+        {local?.items[0]&&<Link className="featured" href={'/books/'+local.items[0].slug}><Cover book={local.items[0]}/><span><small>{t('Аптаның кітабы','Книга недели','Book of the week')}</small><strong>{displayTitle(local.items[0],t)}</strong><span className="pill yes">{t('Қолда бар','В наличии','Available')}</span></span></Link>}
       </div>
     </section>
     {branches?.some(branch=>branch.id==='demo')&&<p className="demo-note">{t('Каталогта оқу филиалының демо қоры бар.','В каталоге есть демонстрационный фонд учебного филиала.','The catalog includes the training branch’s demo inventory.')}</p>}
@@ -197,12 +211,12 @@ function Home({t}:{t:T}){
       {metrics.map(([Icon,value,label])=><div className="metric" key={label}><Icon size={21}/><strong>{value?.toLocaleString()??'—'}</strong><span>{label}</span></div>)}
     </section>
     <section className="section" id="categories"><div className="section-top"><h2>{t('Өзіңе ұнайтын бағытты таңда','Выберите направление','Explore by category')}</h2><Link href="/catalog">{t('Барлық кітаптар','Все книги','All books')} <ArrowUpRight size={15}/></Link></div>
-      <div className="category-grid">{categories?.map(row=><Link key={row.category} href={'/catalog?'+new URLSearchParams({category:row.category})}><BookOpen size={18}/><strong>{row.category}</strong><span>{row._count}</span></Link>)??<Loading/>}</div>
+      <div className="category-grid">{categories?.map(row=><Link key={row.category} href={'/catalog?'+new URLSearchParams({category:row.category})}><BookOpen size={18}/><strong>{label(row.category,t)}</strong><span>{row._count}</span></Link>)??<Loading/>}</div>
     </section>
     <Shelf id="popular" title={t('Оқырмандар таңдауы','Выбор читателей','Readers’ picks')} books={popular?.items} t={t}/>
     <Shelf id="new" title={t('Жаңа кітаптар','Новые книги','New arrivals')} books={recent?.items} t={t}/>
     <Shelf id="kazakh" title={t('Қазақ әдебиетінің жауһарлары','Казахская литература','Kazakh literature')} books={local?.items.filter(book=>book.language==='Қазақша')} t={t}/>
-    <section className="section panel"><h2>{t('Кітап таңдауға көмектесу','Помочь выбрать книгу','Find a book to read')}</h2><p>{t('Санатты таңда. Ұсыныстар бос данасы бар кітаптардан құралады.','Выберите категорию для рекомендаций из доступного фонда.','Choose a category to see suggestions from available stock.')}</p><select aria-label={t('Ұнайтын санат','Любимая категория','Preferred category')} value={interest} onChange={e=>setInterest(e.target.value)}><option value="">{t('Санатты таңда','Выберите категорию','Choose a category')}</option>{categories?.map(row=><option key={row.category}>{row.category}</option>)}</select>
+    <section className="section panel"><h2>{t('Кітап таңдауға көмектесу','Помочь выбрать книгу','Find a book to read')}</h2><p>{t('Санатты таңда. Ұсыныстар бос данасы бар кітаптардан құралады.','Выберите категорию для рекомендаций из доступного фонда.','Choose a category to see suggestions from available stock.')}</p><select aria-label={t('Ұнайтын санат','Любимая категория','Preferred category')} value={interest} onChange={e=>setInterest(e.target.value)}><option value="">{t('Санатты таңда','Выберите категорию','Choose a category')}</option>{categories?.map(row=><option key={row.category} value={row.category}>{label(row.category,t)}</option>)}</select>
       {!!interest&&recommended&&<div className="book-grid">{recommended.items.length?recommended.items.slice(0,4).map(book=><Card key={book.id} book={book} t={t}/>):<Empty>{t('Бұл санатта бос дана жоқ.','Нет доступных экземпляров.','No available copies in this category.')}</Empty>}</div>}
     </section>
     <section className="section"><h2>{t('Кітапты қалай аламын?','Как получить книгу?','How to borrow a book')}</h2><div className="steps">{[[Search,t('Кітапты ізде','Найдите книгу','Find a book')],[Bookmark,t('Бос дананы бронда','Забронируйте экземпляр','Reserve a copy')],[Library,t('Филиалдан алып кет','Заберите в филиале','Pick it up at the branch')]].map(([Symbol,label])=>{const Icon=Symbol as typeof Search;return <div className="panel" key={String(label)}><Icon size={23}/><strong>{String(label)}</strong></div>;})}</div></section>
@@ -241,10 +255,10 @@ function Catalog({t}:{t:T}){
   const {data:categories}=useData<Group[]>('categories');
   const {data:branches}=useData<Branch[]>('branches');
   const filters=[
-    ['category',t('Санат','Категория','Category'),categories?.map(row=>[row.category,row.category])??[]],
+    ['category',t('Санат','Категория','Category'),categories?.map(row=>[row.category,label(row.category,t)])??[]],
     ['language',t('Тіл','Язык','Language'),[['Қазақша',t('Қазақша','Казахский','Kazakh')],['—',t('Көрсетілмеген','Не указан','Unspecified')]]],
     ['availability',t('Қолжетімділік','Доступность','Availability'),[['yes',t('Бос дана бар','В наличии','Available')],['no',t('Бос дана жоқ','Нет свободных','Unavailable')]]],
-    ['branch',t('Филиал','Филиал','Branch'),branches?.map(row=>[row.id,row.name])??[]],
+    ['branch',t('Филиал','Филиал','Branch'),branches?.map(row=>[row.id,label(row.name,t)])??[]],
     ['format',t('Формат','Формат','Format'),[['Қағаз',t('Қағаз','Печатная книга','Print')]]],
   ] as const;
   function apply(next:URLSearchParams){
@@ -324,8 +338,8 @@ function AuthForm({t,register}:{t:T;register:boolean}){
     })}>
       {register&&<label>{t('Аты-жөнің','Имя','Name')}<input {...field('name')} autoComplete="name" required maxLength={90}/></label>}
       <label>Email<input {...field('email')} type="email" autoComplete="email" required maxLength={254}/></label>
-      <label>{t('Құпиясөз','Пароль','Password')}<input {...field('password')} type="password" autoComplete={register?'new-password':'current-password'} minLength={12} maxLength={128} required/></label>
-      {register&&<label>{t('Құпиясөзді қайтала','Повторите пароль','Repeat the password')}<input {...field('repeat')} type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label>}
+      <label>{t('Құпиясөз','Пароль','Password')}<PasswordField t={t} {...field('password')} autoComplete={register?'new-password':'current-password'} minLength={12} maxLength={128} required/></label>
+      {register&&<label>{t('Құпиясөзді қайтала','Повторите пароль','Repeat the password')}<PasswordField t={t} {...field('repeat')} autoComplete="new-password" minLength={12} maxLength={128} required/></label>}
       {error&&<p className="error" role="alert">{error}</p>}
       <button className="button" disabled={isSubmitting}>{isSubmitting?'…':register?t('Аккаунт ашу','Создать аккаунт','Create account'):t('Кіру','Войти','Sign in')}</button>
     </form>
@@ -336,10 +350,13 @@ function AuthForm({t,register}:{t:T;register:boolean}){
 const statusTexts:Record<string,[string,string,string]>={
   CONFIRMED:['Расталды','Подтверждено','Confirmed'],READY:['Алып кетуге дайын','Готово к выдаче','Ready for pickup'],
   ISSUED:['Кітап берілді','Выдано','Checked out'],RETURNED:['Қайтарылды','Возвращено','Returned'],
+  ACTIVE:['Белсенді','Активные','Active'],OVERDUE:['Қайтару мерзімі өтті','Просрочено','Overdue'],
   CANCELLED:['Бас тартылды','Отменено','Cancelled'],EXPIRED:['Мерзімі аяқталды','Истекло','Expired'],
 };
 const statusLabel=(status:string,t:T)=>statusTexts[status]?t(...statusTexts[status]):status;
-const dateLabel=(value:string)=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+const displayTitle=(book:Book,t:T)=>translated(t,book.title,book.titleRu,book.titleEn);
+const auditLabel=(action:string,t:T)=>action.startsWith('copy-')?copyLabel(action.slice(5),t):action.startsWith('role-')?roleLabel(action.slice(5),t):label(action,t);
+const displayDescription=(book:Book,t:T)=>translated(t,book.description,book.descriptionRu,book.descriptionEn);
 
 function BookPage({t,slug,user,announce}:{t:T;slug:string;user:User|null|undefined;announce:(msg:string)=>void}){
   const {data:book,error,refresh}=useData<Book>('books/'+encodeURIComponent(slug));
@@ -347,13 +364,21 @@ function BookPage({t,slug,user,announce}:{t:T;slug:string;user:User|null|undefin
   const favorites=useData<{book:Book}[]>(user?'favorites':null);
   const [tab,setTab]=useState('description');
   const [operationError,setOperationError]=useState('');
+  const [waitBranch,setWaitBranch]=useState('');
   const [busy,setBusy]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
   const starred=!!favorites.data?.some(row=>row.book.id===book?.id);
   if(error)return <Empty>{feedback(error,t)} <Link href="/catalog">{t('Каталог','Каталог','Catalog')}</Link></Empty>;
   if(!book)return <Loading/>;
   const available=book.copies?.filter(copy=>copy.status==='AVAILABLE')??[];
+  const ownedCopies=(book.copies??[]).filter(copy=>copy.status!=='REMOVED');
   const branches=[...new Map(available.map(copy=>[copy.branch.id,copy.branch])).values()];
+  const grouped=new Map<string,{branch:Branch;copies:Copy[]}>();
+  for(const copy of ownedCopies){
+    const group=grouped.get(copy.branch.id);
+    if(group)group.copies.push(copy);
+    else grouped.set(copy.branch.id,{branch:copy.branch,copies:[copy]});
+  }
   const owned=book.copies?.some(copy=>['AVAILABLE','HELD','ISSUED'].includes(copy.status));
   const reviews=book.reviews??[];
   const rating=reviews.length?(reviews.reduce((sum,row)=>sum+row.rating,0)/reviews.length).toFixed(1):null;
@@ -365,17 +390,19 @@ function BookPage({t,slug,user,announce}:{t:T;slug:string;user:User|null|undefin
   }
   const action=(path:string,body:unknown,message:string)=>run(path,'POST',body,message);
   return <>
-    <p className="breadcrumb"><Link href="/catalog">{t('Каталог','Каталог','Catalog')}</Link> / {book.title}</p>
+    <p className="breadcrumb"><Link href="/catalog">{t('Каталог','Каталог','Catalog')}</Link> / {displayTitle(book,t)}</p>
     <section className="book-detail">
       <div className="detail-art"><Cover book={book}/></div>
-      <div className="detail-copy"><p className="overline">{book.category}</p><h1>{book.title}</h1><p className="byline">{book.author}</p>
-        <p>{[book.year,book.language==='—'?null:book.language,book.format].filter(Boolean).join(' · ')}</p>
+      <div className="detail-copy"><p className="overline">{label(book.category,t)}</p><h1>{displayTitle(book,t)}</h1><p className="byline">{book.author}</p>
+        <p>{[book.year,book.language==='—'?null:label(book.language,t),label(book.format,t)].filter(Boolean).join(' · ')}</p>
         <p>{rating ? t(`Рейтинг ${rating} · ${reviews.length} пікір`,`Рейтинг ${rating} · ${reviews.length} отзывов`,`Rated ${rating} · ${reviews.length} reviews`) : t('Пікірлер әлі жоқ','Отзывов пока нет','No reviews yet')}</p>
-        <p>{book.description||t('Библиографиялық жазба.','Библиографическая запись.','Bibliographic record.')}</p>
+        <p>{displayDescription(book,t)||t('Библиографиялық жазба.','Библиографическая запись.','Bibliographic record.')}</p>
         <p className={'pill '+(available.length?'yes':'neutral')}>{available.length?t(`${available.length} бос дана`,`${available.length} в наличии`,`${available.length} available`):t('Бос дана жоқ','Нет свободных','No available copies')}</p>
+        <p>{t('Жалпы дана','Всего экземпляров','Total copies')} · {ownedCopies.length} · {copyLabel('HELD',t)} {ownedCopies.filter(copy=>copy.status==='HELD').length} · {copyLabel('ISSUED',t)} {ownedCopies.filter(copy=>copy.status==='ISSUED').length}</p>
         <div className="actions">
           {available.length>0&&(user?<button className="button" onClick={()=>{setOperationError('');dialog.current?.showModal();}}>{t('Кітапты брондау','Забронировать','Reserve this book')}</button>:<Link className="button" href="/login">{t('Брондау үшін кір','Войти для брони','Sign in to reserve')}</Link>)}
-          {available.length===0&&owned&&(user?<button className="button" disabled={busy} onClick={()=>action('waitlist',{bookId:book.id},t('Кезекке қосылдың.','Вы в очереди.','You joined the waitlist.'))}>{t('Кезекке тұру','Встать в очередь','Join waitlist')}</button>:<Link className="button" href="/login">{t('Кезекке тұру үшін кір','Войти для очереди','Sign in to join waitlist')}</Link>)}
+          {available.length===0&&owned&&user&&grouped.size>1&&<label>{t('Кезек филиалы','Филиал очереди','Waitlist branch')}<select value={waitBranch} onChange={event=>setWaitBranch(event.target.value)}><option value="">{t('Кез келген филиал','Любой филиал','Any branch')}</option>{[...grouped.values()].filter(group=>group.copies.some(copy=>['HELD','ISSUED'].includes(copy.status))).map(({branch})=><option key={branch.id} value={branch.id}>{label(branch.name,t)}</option>)}</select></label>}
+          {available.length===0&&owned&&(user?<button className="button" disabled={busy} onClick={()=>action('waitlist',{bookId:book.id,branchId:waitBranch||undefined},t('Кезекке қосылдың.','Вы в очереди.','You joined the waitlist.'))}>{t('Кезекке тұру','Встать в очередь','Join waitlist')}</button>:<Link className="button" href="/login">{t('Кезекке тұру үшін кір','Войти для очереди','Sign in to join waitlist')}</Link>)}
           {user&&<button className="button outline" aria-pressed={starred} disabled={busy} onClick={()=>run(starred?'favorites/'+book.id:'favorites',starred?'DELETE':'POST',starred?undefined:{bookId:book.id},t('Таңдаулылар жаңарды.','Избранное обновлено.','Favorites updated.'))}><Heart size={18} fill={starred?'currentColor':'none'}/>{t('Таңдаулы','Избранное','Favorite')}</button>}
           <button className="button outline" onClick={async()=>{try{await navigator.clipboard.writeText(location.href);announce(t('Сілтеме көшірілді.','Ссылка скопирована.','Link copied.'));}catch(err){setOperationError(feedback(err,t));}}}>{t('Бөлісу','Поделиться','Share')}</button>
         </div>
@@ -385,9 +412,12 @@ function BookPage({t,slug,user,announce}:{t:T;slug:string;user:User|null|undefin
     </section>
     <div className="tabs">{[['description',t('Сипаттама','Описание','Description')],['info',t('Ақпарат','Информация','Details')],['copies',t('Даналар','Экземпляры','Copies')],['reviews',t('Пікірлер','Отзывы','Reviews')]].map(([key,label])=><button aria-pressed={tab===key} onClick={()=>setTab(key)} key={key}>{label}</button>)}</div>
     <section className="panel">
-      {tab==='description'&&<p>{book.description||t('Толық сипаттама қосылмаған.','Описание не добавлено.','A full description is unavailable.')}</p>}
-      {tab==='info'&&<dl className="facts">{[['ISBN',book.isbn], [t('Баспа','Издательство','Publisher'),book.publisher],[t('Жыл','Год','Year'),book.year],[t('Бет саны','Страниц','Pages'),book.pages],[t('Формат','Формат','Format'),book.format]].map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value??'—'}</dd></div>)}</dl>}
-      {tab==='copies'&&<ul className="rows">{book.copies?.length?book.copies.map(copy=><li key={copy.id}><strong>{copy.branch.name}</strong><span>{copy.shelf??'—'} · {copy.status==='AVAILABLE'?t('Бос','Свободен','Available'):t('Қолжетімсіз','Недоступен','Unavailable')}</span></li>):<li>{t('Филиал қорына қосылмаған.','Нет в фонде филиала.','Not in branch inventory.')}</li>}</ul>}
+      {tab==='description'&&<p>{displayDescription(book,t)||t('Толық сипаттама қосылмаған.','Описание не добавлено.','A full description is unavailable.')}</p>}
+      {tab==='info'&&<><dl className="facts">{[['ISBN',book.isbn], [t('Баспа','Издательство','Publisher'),book.publisher],[t('Жыл','Год','Year'),book.year],[t('Бет саны','Страниц','Pages'),book.pages],[t('Формат','Формат','Format'),label(book.format,t)],[t('Алғаш шыққан жылы','Год первого издания','First published'),book.firstPublishedYear],[t('Басылым','Издание','Edition'),book.editionTitle]].map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value??'—'}</dd></div>)}</dl>{book.editionUrl&&<a className="underlined" href={book.editionUrl}>{t('Басылым дереккөзі','Источник издания','Edition source')}</a>}</>}
+      {tab==='copies'&&<ul className="rows">{grouped.size?[...grouped.values()].map(({branch,copies})=><li key={branch.id}>
+        <strong>{label(branch.name,t)}</strong><span>{t('Бос дана','Свободно','Available')} · {copies.filter(copy=>copy.status==='AVAILABLE').length} / {copies.length}</span>
+        <details><summary>{t('Даналар мен сөрелер','Экземпляры и полки','Copies and shelves')}</summary><ul>{copies.map(copy=><li key={copy.id}>{copy.inventory??'—'} · {copy.shelf??'—'} · {copyLabel(copy.status,t)}</li>)}</ul></details>
+      </li>):<li>{t('Филиал қорына қосылмаған.','Нет в фонде филиала.','Not in branch inventory.')}</li>}</ul>}
       {tab==='reviews'&&<>
         <ul className="rows">{reviews.map(row=><li key={row.id}><strong>{row.rating}/5</strong><p>{row.comment}</p></li>)}</ul>
         {!reviews.length&&<p>{t('Пікірлер әлі жоқ.','Отзывов пока нет.','No reviews yet.')}</p>}
@@ -399,9 +429,9 @@ function BookPage({t,slug,user,announce}:{t:T;slug:string;user:User|null|undefin
     </section>
     <Shelf id="related" title={t('Ұқсас кітаптар','Похожие книги','Related titles')} books={related.data?.items.filter(row=>row.id!==book.id)} t={t}/>
     <dialog ref={dialog} aria-labelledby="reserve-title" onClose={()=>setOperationError('')}>
-      <div className="dialog-inner"><h2 id="reserve-title">{t('Брондауды растау','Подтвердить бронь','Confirm reservation')}</h2><p>{book.title} · {book.author}</p>
+      <div className="dialog-inner"><h2 id="reserve-title">{t('Брондауды растау','Подтвердить бронь','Confirm reservation')}</h2><p>{displayTitle(book,t)} · {book.author}</p>
         <form onSubmit={async event=>{event.preventDefault();const branchId=new FormData(event.currentTarget).get('branchId');if(await action('reservations',{bookId:book.id,branchId},t('Кітап сәтті брондалды!','Книга забронирована!','Book reserved!')))dialog.current?.close();}}>
-          <label>{t('Алып кету филиалы','Филиал выдачи','Pickup branch')}<select name="branchId" required>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
+          <label>{t('Алып кету филиалы','Филиал выдачи','Pickup branch')}<select name="branchId" required>{branches.map(branch=><option key={branch.id} value={branch.id}>{label(branch.name,t)}</option>)}</select></label>
           <p>{t('Брон бүгін басталады. Аяқталатын уақыт пен брон коды жеке кабинетте көрінеді.','Бронь начинается сегодня. Код и точный срок появятся в кабинете.','The hold starts today. Your account shows the code and exact deadline.')}</p>
           {operationError&&<p className="error" role="alert">{operationError}</p>}
           <div className="actions"><button className="button" disabled={busy}>{t('Растау','Подтвердить','Confirm')}</button><button className="button outline" type="button" onClick={()=>dialog.current?.close()}>{t('Бас тарту','Отмена','Cancel')}</button></div>
@@ -411,11 +441,13 @@ function BookPage({t,slug,user,announce}:{t:T;slug:string;user:User|null|undefin
   </>;
 }
 
+const queueLabel=(row:QueueRow,t:T)=>[t('Кезекте','В очереди','Queued')+' #'+row.position,row.branch?label(row.branch.name,t):t('Кез келген филиал','Любой филиал','Any branch'),dateLabel(row.createdAt,t)].join(' · ');
+
 function Account({user,t}:{user:User;t:T}){
-  const holds=useData<Hold[]>('reservations/me');
+  const holds=useData<Hold[]>('reservations/me',10000);
   const favorites=useData<{book:Book}[]>('favorites');
-  const notices=useData<{id:string;text:string;read:boolean;createdAt:string}[]>('notifications');
-  const wait=useData<{book:{id:string;title:string};position:number}[]>('waitlist');
+  const notices=useData<{id:string;text:string;kind?:string;reference?:string;read:boolean;createdAt:string}[]>('notifications',10000);
+  const wait=useData<QueueRow[]>('waitlist',10000);
   const collections=useData<{id:string;name:string;books:{book:Book}[]}[]>('collections');
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
@@ -424,18 +456,18 @@ function Account({user,t}:{user:User;t:T}){
     try {await change(path,method,body);refresh();return true;}catch(err){setError(feedback(err,t));return false;}finally{setBusy(false);}
   }
   return <>
-    <h1>{t('Жеке кабинет','Личный кабинет','Your account')}</h1><p className="byline">{user.name}</p>
+    <h1>{t('Жеке кабинет','Личный кабинет','Your account')}</h1><p className="byline">{profileLabel(user.name,user.role,t)} · {roleLabel(user.role,t)}</p>
     <nav className="tabs"><a href="#reservations">{t('Брондар','Брони','Reservations')}</a><a href="#favorites">{t('Таңдаулылар','Избранное','Favorites')}</a><a href="#notifications">{t('Хабарландырулар','Уведомления','Notifications')}</a></nav>
     {error&&<p className="error" role="alert">{error}</p>}
     <section id="reservations" className="panel section"><h2>{t('Брондар және кітап беру','Брони и выдачи','Reservations and loans')}</h2>
       {holds.error?<p role="alert">{feedback(holds.error,t)}</p>:holds.data?.length?<ul className="rows">{holds.data.map(row=><li key={row.id}>
         <Link href={'/books/'+row.copy.book.slug}><strong>{row.copy.book.title}</strong></Link><span className="pill yes">{statusLabel(row.status,t)}</span>
-        <p>{row.code} · {row.copy.branch.name} · {dateLabel(row.loan?.dueAt??row.expiresAt)}</p>
+        <p>{row.code} · {label(row.copy.branch.name,t)} · {dateLabel(row.loan?.dueAt??row.expiresAt,t)}</p>
         {['CONFIRMED','READY'].includes(row.status)&&<button className="button outline" disabled={busy} onClick={()=>run('reservations/'+row.id+'/cancel','PATCH',()=>{holds.refresh();notices.refresh();})}>{t('Броннан бас тарту','Отменить бронь','Cancel hold')}</button>}
       </li>)}</ul>:holds.data?<Empty>{t('Қазіргі уақытта брон жоқ.','Бронирований пока нет.','No reservations yet.')}</Empty>:<Loading/>}
     </section>
     <section className="panel section"><h2>{t('Кезек','Очередь','Waitlist')}</h2>
-      {wait.data?.length?<ul className="rows">{wait.data.map(row=><li key={row.book.id}><strong>{row.book.title}</strong> · #{row.position} <button className="text-button" disabled={busy} onClick={()=>run('waitlist/'+row.book.id,'DELETE',wait.refresh)}>{t('Кезектен шығу','Покинуть очередь','Leave waitlist')}</button></li>)}</ul>:<p>{t('Кезек бос.','Очередь пуста.','Your waitlist is empty.')}</p>}
+      {wait.data?.length?<ul className="rows">{wait.data.map(row=><li key={row.book.id}><strong>{row.book.title}</strong> · {queueLabel(row,t)} <button className="text-button" disabled={busy} onClick={()=>run('waitlist/'+row.book.id,'DELETE',wait.refresh)}>{t('Кезектен шығу','Покинуть очередь','Leave waitlist')}</button></li>)}</ul>:<p>{t('Кезек бос.','Очередь пуста.','Your waitlist is empty.')}</p>}
     </section>
     <section className="panel section" id="favorites"><h2>{t('Таңдаулылар','Избранное','Favorites')}</h2>
       {favorites.data?.length?<div className="book-grid">{favorites.data.map(row=><div key={row.book.id}><Card book={row.book} t={t}/><button className="text-button" disabled={busy} onClick={()=>run('favorites/'+row.book.id,'DELETE',favorites.refresh)}>{t('Тізімнен алып тастау','Удалить из избранного','Remove from favorites')}</button></div>)}</div>:<Empty>{t('Әлі таңдаулы кітап қосылған жоқ.','Избранных книг пока нет.','You have not added favorites yet.')}</Empty>}
@@ -446,43 +478,114 @@ function Account({user,t}:{user:User;t:T}){
         <label>{t('Таңдаулыдан кітап қосу','Книга из избранного','Add a favorite')}<select name="bookId"><option value="">—</option>{favorites.data?.map(row=><option key={row.book.id} value={row.book.id}>{row.book.title}</option>)}</select></label>
         <button className="button" disabled={busy}>{t('Сақтау','Сохранить','Save')}</button>
       </form>
-      <ul className="rows">{collections.data?.map(row=><li key={row.id}><strong>{row.name}</strong><ul>{row.books.map(({book})=><li key={book.id}><Link href={'/books/'+book.slug}>{book.title}</Link></li>)}</ul></li>)}</ul>
+      <ul className="rows">{collections.data?.map(row=><li key={row.id}><strong>{row.name}</strong><ul>{row.books.map(({book})=><li key={book.id}><Link href={'/books/'+book.slug}>{displayTitle(book,t)}</Link></li>)}</ul></li>)}</ul>
     </section>
     <section className="panel section" id="profile"><h2>{t('Профиль','Профиль','Profile')}</h2>
       <form className="inline-form" onSubmit={async event=>{event.preventDefault();const fields=new FormData(event.currentTarget);if(await run('me','PATCH',()=>{},{name:fields.get('name')}))location.reload();}}>
         <label>{t('Аты-жөнің','Имя','Name')}<input name="name" required maxLength={90} defaultValue={user.name}/></label><button className="button" disabled={busy}>{t('Сақтау','Сохранить','Save')}</button>
       </form>
     </section>
-    <section className="panel section" id="notifications"><h2>{t('Хабарландырулар','Уведомления','Notifications')}</h2><ul className="rows">{notices.data?.map(row=><li key={row.id}>{row.text}<small>{dateLabel(row.createdAt)}</small>{!row.read&&<button className="text-button" disabled={busy} onClick={()=>run('notifications/'+row.id,'PATCH',notices.refresh)}>{t('Оқылды','Прочитано','Mark as read')}</button>}</li>)}</ul></section>
+    <section className="panel section" id="notifications"><h2>{t('Хабарландырулар','Уведомления','Notifications')}</h2><ul className="rows">{notices.data?.map(row=><li key={row.id}>{noticeLabel(row,t)}<small>{dateLabel(row.createdAt,t)}</small>{!row.read&&<button className="text-button" disabled={busy} onClick={()=>run('notifications/'+row.id,'PATCH',notices.refresh)}>{t('Оқылды','Прочитано','Mark as read')}</button>}</li>)}</ul></section>
+  </>;
+}
+
+type StaffHold=Omit<Hold,'copy'|'loan'> & {createdAt:string;copy:{inventory:string;branch:Branch;book:Pick<Book,'title'|'author'|'slug'|'coverUrl'>};loan?:{issuedAt:string;dueAt:string;returnedAt?:string}};
+type ReaderRow={id:string;name:string;email:string};
+type StaffCopy=Copy & {book:{title:string}};
+
+function Pager({page,total,take,setPage,t}:{page:number;total:number;take:number;setPage:(page:number)=>void;t:T}){
+  return <div className="pagination">
+    <button className="button outline" disabled={page<=1} onClick={()=>setPage(page-1)}>{t('Алдыңғы','Назад','Previous')}</button>
+    <span>{page} / {Math.max(1,Math.ceil(total/take))}</span>
+    <button className="button outline" disabled={page*take>=total} onClick={()=>setPage(page+1)}>{t('Келесі','Далее','Next')}</button>
+  </div>;
+}
+
+function StaffCirculation({t,mode}:{t:T;mode:'admin'|'librarian'}){
+  const [code,setCode]=useState('');
+  const [status,setStatus]=useState('');
+  const [page,setPage]=useState(1);
+  const [reader,setReader]=useState<ReaderRow|null>(null);
+  const [readerQuery,setReaderQuery]=useState('');
+  const [readerPage,setReaderPage]=useState(1);
+  const [copyQuery,setCopyQuery]=useState<string|null>(null);
+  const readerId=reader?.id??'';
+  const rows=useData<{rows:StaffHold[];total:number}>(mode+'/circulation?'+new URLSearchParams({code,status,page:String(page),reader:readerId}),10000);
+  const queue=useData<QueueRow[]>(mode+'/waitlist?'+new URLSearchParams({reader:readerId}),10000);
+  const readers=useData<{items:ReaderRow[];total:number;take:number}>(mode==='admin'?'admin/readers?'+new URLSearchParams({q:readerQuery,page:String(readerPage)}):null);
+  const copies=useData<StaffCopy[]>(mode==='librarian'&&copyQuery!==null?'librarian/copies?'+new URLSearchParams({q:copyQuery}):null);
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
+  const actions:Record<string,[string,string]>={CONFIRMED:['ready',t('Дайын деп белгіле','Отметить готовым','Mark ready')],READY:['issue',t('Кітапты беру','Выдать книгу','Check out')],ISSUED:['return',t('Қайтаруды тіркеу','Принять возврат','Record return')]};
+  async function update(path:string,body?:unknown){
+    setBusy(true);setError('');
+    try{await change(path,'PATCH',body);rows.refresh();queue.refresh();copies.refresh();}
+    catch(err){setError(feedback(err,t));}
+    finally{setBusy(false);}
+  }
+  return <>
+    {mode==='admin'&&<section className="panel section">
+      <h2>{t('Оқырман тарихы','История читателя','Reader history')}</h2>
+      <form className="inline-form" onSubmit={event=>{event.preventDefault();setReaderQuery(String(new FormData(event.currentTarget).get('reader')||'').trim());setReaderPage(1);}}>
+        <label>{t('Аты немесе email','Имя или email','Name or email')}<input name="reader" maxLength={100}/></label><button className="button">{t('Іздеу','Поиск','Search')}</button>
+      </form>
+      {!!readers.error&&<p role="alert">{feedback(readers.error,t)}</p>}
+      {readers.data&&<>
+        <ul className="rows compact">{readers.data.items.map(item=><li key={item.id}><button className="text-button" aria-pressed={readerId===item.id} onClick={()=>{setReader(item);setPage(1);}}>{item.name} · {item.email}</button></li>)}</ul>
+        {!readers.data.total&&<p>{t('Оқырман табылмады.','Читатель не найден.','No reader found.')}</p>}
+        {readers.data.total>readers.data.take&&<Pager page={readerPage} total={readers.data.total} take={readers.data.take} setPage={setReaderPage} t={t}/>}
+      </>}
+      {reader&&<button className="button outline" onClick={()=>{setReader(null);setPage(1);}}>{reader.name} ×</button>}
+    </section>}
+    <section className="panel section">
+      <h2>{t('Брондар және кітап беру','Брони и выдачи','Reservations and loans')}</h2>
+      <form className="inline-form" onSubmit={event=>{event.preventDefault();const fields=new FormData(event.currentTarget);setCode(String(fields.get('code')||'').trim());setStatus(String(fields.get('status')||''));setPage(1);}}>
+        <label>{t('Брон коды','Код брони','Reservation code')}<input name="code" maxLength={16}/></label>
+        <label>{t('Мәртебе','Статус','Status')}<select name="status"><option value="">{t('Барлығы','Все','All')}</option>{['ACTIVE','CONFIRMED','READY','ISSUED','RETURNED','CANCELLED','EXPIRED','OVERDUE'].map(value=><option key={value} value={value}>{statusLabel(value,t)}</option>)}</select></label>
+        <button className="button">{t('Іздеу','Поиск','Search')}</button>
+      </form>
+      {(error||!!rows.error)&&<p className="error" role="alert">{error||feedback(rows.error,t)}</p>}
+      {!rows.data&&!rows.error&&<Loading/>}
+      {rows.data?.rows.length===0&&<Empty>{t('Жазба табылмады.','Записей нет.','No records found.')}</Empty>}
+      <ul className="rows">{rows.data?.rows.map(row=>{
+        const action=actions[row.status];
+        const overdue=row.loan&&!row.loan.returnedAt&&Date.parse(row.loan.dueAt)<Date.now();
+        return <li key={row.id}><div className="staff-record">
+          <div className="staff-cover"><Cover key={row.copy.book.slug} book={row.copy.book}/></div>
+          <div><Link href={'/books/'+row.copy.book.slug}><strong>{row.copy.book.title}</strong></Link>
+          <p>{row.user?.name} · {label(row.copy.branch.name,t)}</p>
+          <span>{row.code} · {row.copy.inventory}</span></div>
+        </div><span className={'pill '+(overdue?'neutral':'yes')}>{statusLabel(overdue?'OVERDUE':row.status,t)}</span>
+          <small>{t('Брондалған','Забронировано','Reserved')} · {dateLabel(row.createdAt,t)}</small>
+          <small>{t('Мерзімі','Срок','Deadline')} · {dateLabel(row.loan?.dueAt??row.expiresAt,t)}</small>
+          {row.loan&&<small>{t('Берілді','Выдано','Issued')} · {dateLabel(row.loan.issuedAt,t)}</small>}
+          {row.loan?.returnedAt&&<small>{t('Қайтарылды','Возвращено','Returned')} · {dateLabel(row.loan.returnedAt,t)}</small>}
+          {mode==='librarian'&&action&&<button className="button outline" disabled={busy} onClick={()=>update('librarian/'+row.id+'/'+action[0])}>{action[1]}</button>}
+        </li>;
+      })}</ul>
+      {rows.data&&<Pager page={page} total={rows.data.total} take={40} setPage={setPage} t={t}/>}
+    </section>
+    <section className="panel section"><h2>{t('Күту кезегі','Очередь ожидания','Waitlist')}</h2>
+      {queue.error?<p role="alert">{feedback(queue.error,t)}</p>:!queue.data?<Loading/>:queue.data.length?<ul className="rows">{queue.data.map(row=><li key={row.book.id+'-'+row.userId}><strong>{row.book.title}</strong><span>{row.user?.name} · {queueLabel(row,t)}</span></li>)}</ul>:<p>{t('Кезек бос.','Очередь пуста.','The waitlist is empty.')}</p>}
+    </section>
+    {mode==='librarian'&&<section className="panel section"><h2>{t('Бос даналар','Свободные экземпляры','Available copies')}</h2>
+      <form className="inline-form" onSubmit={event=>{event.preventDefault();setCopyQuery(String(new FormData(event.currentTarget).get('q')||'').trim());}}>
+        <label>{t('Кітап атауы','Название книги','Book title')}<input name="q" maxLength={100}/></label><button className="button">{t('Іздеу','Поиск','Search')}</button>
+      </form>
+      {!!copies.error&&<p role="alert">{feedback(copies.error,t)}</p>}
+      {copyQuery!==null&&copies.data&&<ul className="rows">{copies.data.map(copy=><li key={copy.id}><strong>{copy.book.title}</strong><span>{label(copy.branch.name,t)} · {copy.inventory} · {copy.shelf??'—'}</span><form className="inline-form" onSubmit={event=>{event.preventDefault();const status=new FormData(event.currentTarget).get('status');void update('librarian/copies/'+copy.id,{status});}}>
+        <label>{t('Мәртебе','Статус','Status')}<select name="status" defaultValue={copy.status}>{['AVAILABLE','REPAIR','REMOVED'].map(status=><option key={status} value={status}>{copyLabel(status,t)}</option>)}</select></label>
+        <button className="button outline" disabled={busy}>{t('Сақтау','Сохранить','Save')}</button>
+      </form></li>)}</ul>}
+      {copyQuery!==null&&copies.data?.length===0&&<p>{t('Бос дана жоқ.','Нет свободных экземпляров.','No available copies.')}</p>}
+    </section>}
   </>;
 }
 
 function Librarian({t}:{t:T}){
-  const [code,setCode]=useState('');
-  const rows=useData<Hold[]>('librarian?'+new URLSearchParams({code}));
-  const [error,setError]=useState('');
-  const [busy,setBusy]=useState(false);
-  const actions:Record<string,[string,string]>={CONFIRMED:['ready',t('Дайын деп белгіле','Отметить готовым','Mark ready')],READY:['issue',t('Кітапты беру','Выдать книгу','Check out')],ISSUED:['return',t('Қайтаруды тіркеу','Принять возврат','Record return')]};
-  return <>
-    <h1>{t('Кітапханашы панелі','Панель библиотекаря','Librarian desk')}</h1>
-    <section className="panel section">
-      <form className="inline-form" onSubmit={event=>{event.preventDefault();setCode(String(new FormData(event.currentTarget).get('code')||'').trim());}}>
-        <label>{t('Брон коды','Код брони','Reservation code')}<input name="code" maxLength={16}/></label><button className="button">{t('Тексеру','Проверить','Find')}</button>
-      </form>
-      {(error||!!rows.error)&&<p className="error" role="alert">{error||feedback(rows.error,t)}</p>}
-      {!rows.data&&!rows.error&&<Loading/>}
-      {rows.data?.length===0&&<Empty>{t('Белсенді жазба табылмады.','Активных записей нет.','No active records found.')}</Empty>}
-      <ul className="rows">{rows.data?.map(row=>{
-        const action=actions[row.status];const overdue=row.loan&&!row.loan.returnedAt&&new Date(row.loan.dueAt)<new Date();
-        return <li key={row.id}><strong>{row.code} · {row.copy.book.title}</strong><p>{row.user?.name} · {row.copy.branch.name}</p><span className={'pill '+(overdue?'neutral':'yes')}>{overdue?t('Қайтару мерзімі өтті','Просрочено','Overdue'):statusLabel(row.status,t)}</span>
-          <small>{dateLabel(row.loan?.dueAt??row.expiresAt)}</small>
-          {action&&<button className="button outline" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await change('librarian/'+row.id+'/'+action[0],'PATCH');rows.refresh();}catch(err){setError(feedback(err,t));}finally{setBusy(false);}}}>{action[1]}</button>}
-        </li>;
-      })}</ul>
-    </section>
-  </>;
+  return <><h1>{t('Кітапханашы панелі','Панель библиотекаря','Librarian desk')}</h1><StaffCirculation t={t} mode="librarian"/></>;
 }
-type AdminData={summary:Stats;categories:Group[];reservations:{status:string;_count:number}[];audit:{id:string;action:string;createdAt:string}[];reviews:(Review&{book:{title:string}})[];settings:{key:string;value:number}[];timeline:{day:string;count:number}[]};
+type AdminData={favoriteCount:number;collectionCount:number;reviewCount:number;avgRating:number|null;summary:Stats;categories:Group[];reservations:{status:string;_count:number}[];audit:{id:string;action:string;createdAt:string}[];reviews:(Review&{book:{title:string}})[];settings:{key:string;value:number}[];timeline:{day:string;count:number}[]};
 
 function Admin({t}:{t:T}){
   const [tab,setTab]=useState('stats');
@@ -495,13 +598,16 @@ function Admin({t}:{t:T}){
   const [busy,setBusy]=useState(false);
   const [external,setExternal]=useState<{key:string;title:string;author_name?:string[];first_publish_year?:number;cover_i?:number}[]>([]);
   const [imported,setImported]=useState<typeof external[number]|null>(null);
+  const [reviewPage,setReviewPage]=useState(1);
+  const published=useData<{items:(Review&{book:{title:string};user:{name:string}})[];total:number;take:number}>(tab==='reviews'?'admin/review-history?page='+reviewPage:null);
+  const detail=useData<Book>(editing?'books/'+encodeURIComponent(editing.id):null);
   const dashboard=useData<AdminData>('admin/stats?days='+days);
   const catalog=useData<Result>('admin/books?'+new URLSearchParams({q:query,page:String(page)}));
   const branches=useData<Branch[]>('branches');
-  const slots=[['inventory',t('Қор және филиал','Фонд и филиалы','Inventory and branches')],['people',t('Пайдаланушылар','Пользователи','Users')],['messages',t('Хабарламалар','Сообщения','Messages')],['stats',t('Шолу','Обзор','Overview')],['books',t('Кітаптар','Книги','Books')],['reviews',t('Пікірлер','Отзывы','Reviews')],['settings',t('Баптаулар','Настройки','Settings')],['audit',t('Журнал','Журнал','Audit log')]];
+  const slots=[['circulation',t('Брондар','Бронирования','Reservations')],['inventory',t('Қор және филиал','Фонд и филиалы','Inventory and branches')],['people',t('Пайдаланушылар','Пользователи','Users')],['messages',t('Хабарламалар','Сообщения','Messages')],['stats',t('Шолу','Обзор','Overview')],['books',t('Кітаптар','Книги','Books')],['reviews',t('Пікірлер','Отзывы','Reviews')],['settings',t('Баптаулар','Настройки','Settings')],['audit',t('Журнал','Журнал','Audit log')]];
   async function run(path:string,method:string,body?:unknown){
     setBusy(true);setError('');setMessage('');
-    try {await change(path,method,body);setMessage(t('Сақталды.','Сохранено.','Saved.'));dashboard.refresh();catalog.refresh();return true;}
+    try {await change(path,method,body);setMessage(t('Сақталды.','Сохранено.','Saved.'));dashboard.refresh();catalog.refresh();published.refresh();detail.refresh();return true;}
     catch(err){setError(feedback(err,t));return false;}
     finally{setBusy(false);}
   }
@@ -511,16 +617,17 @@ function Admin({t}:{t:T}){
     <div className="tabs">{slots.map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</div>
     {(error||!!dashboard.error)&&<p className="error" role="alert">{error||feedback(dashboard.error,t)}</p>}
     {message&&<p role="status">{message}</p>}
+    {tab==='circulation'&&<StaffCirculation t={t} mode="admin"/>}
     {tab==='stats'&&<>
       <div className="actions"><label>{t('Күн аралығы','Период','Date range')}<select value={days} onChange={event=>setDays(event.target.value)}>{[7,30,90,365].map(n=><option key={n} value={n}>{n} {t('күн','дней','days')}</option>)}</select></label><a className="button outline" href={'/api/admin/export?days='+days}>{t('CSV жүктеу','Скачать CSV','Export CSV')}</a><button className="button outline" onClick={()=>window.print()}>{t('Басып шығару','Печать','Print')}</button></div>
-      {dashboard.data?<><div className="stats admin-stats">{Object.entries(dashboard.data.summary).map(([key,value])=><div key={key} className="metric"><strong>{value}</strong><span>{({
-        books:t('Кітаптар','Книги','Titles'),readers:t('Оқырмандар','Читатели','Readers'),available:t('Бос даналар','Свободные','Available'),completed:t('Қайтарылған','Возвращено','Returned'),holds:t('Белсенді брон','Активные брони','Active holds'),loans:t('Берілген кітаптар','Выданные книги','Loans'),overdue:t('Мерзімі өткен','Просрочено','Overdue'),
+      {dashboard.data?<><div className="stats admin-stats">{Object.entries({...dashboard.data.summary,favoriteCount:dashboard.data.favoriteCount,collectionCount:dashboard.data.collectionCount,reviewCount:dashboard.data.reviewCount,avgRating:dashboard.data.avgRating?.toFixed(1)??'—'}).map(([key,value])=><div key={key} className="metric"><strong>{value}</strong><span>{({
+        favoriteCount:t('Таңдаулылар','Избранное','Favorites'),collectionCount:t('Коллекциялар','Коллекции','Collections'),reviewCount:t('Пікірлер','Отзывы','Reviews'),avgRating:t('Орташа баға','Средняя оценка','Average rating'),books:t('Кітаптар','Книги','Titles'),readers:t('Оқырмандар','Читатели','Readers'),available:t('Бос даналар','Свободные','Available'),completed:t('Қайтарылған','Возвращено','Returned'),holds:t('Белсенді брон','Активные брони','Active holds'),loans:t('Берілген кітаптар','Выданные книги','Loans'),overdue:t('Мерзімі өткен','Просрочено','Overdue'),
       } as Record<string,string>)[key]}</span></div>)}</div>
       <section className="panel section"><h2>{t('Брондар динамикасы','Динамика бронирований','Reservation activity')}</h2>
         {dashboard.data.timeline.length?<div className="chart"><ResponsiveContainer width="100%" height={300}><LineChart data={dashboard.data.timeline}><XAxis dataKey="day"/><YAxis allowDecimals={false}/><Tooltip/><Line type="monotone" dataKey="count" name={t('Брон','Брони','Holds')} stroke="#40816c" strokeWidth={3}/></LineChart></ResponsiveContainer></div>:<Empty>{t('Бұл аралықта брондар жоқ.','За период нет броней.','No reservations in this period.')}</Empty>}
       </section>
       <section className="panel section"><h2>{t('Санат бойынша кітаптар','Книги по категориям','Titles by category')}</h2>
-        <div className="chart"><ResponsiveContainer width="100%" height={300}><BarChart data={dashboard.data.categories} layout="vertical" margin={{left:30}}><XAxis type="number"/><YAxis type="category" dataKey="category" width={120} tick={{fontSize:11}}/><Tooltip/><Bar dataKey="_count" name={t('Кітап','Книги','Books')} fill="#40816c"/></BarChart></ResponsiveContainer></div>
+        <div className="chart"><ResponsiveContainer width="100%" height={300}><BarChart data={dashboard.data.categories.map(row=>({...row,category:label(row.category,t)}))} layout="vertical" margin={{left:30}}><XAxis type="number"/><YAxis type="category" dataKey="category" width={120} tick={{fontSize:11}}/><Tooltip/><Bar dataKey="_count" name={t('Кітап','Книги','Books')} fill="#40816c"/></BarChart></ResponsiveContainer></div>
         <h3>{t('Брон мәртебелері','Статусы броней','Reservation status')}</h3><ul className="rows">{dashboard.data.reservations.map(row=><li key={row.status}>{statusLabel(row.status,t)} · {row._count}</li>)}</ul>
       </section></>:<Loading/>}
     </>}
@@ -543,7 +650,7 @@ function Admin({t}:{t:T}){
           event.preventDefault();const form=event.currentTarget;const values=new FormData(form);const body:Record<string,unknown>={};
           for(const [key,value] of values){
             if(!value)continue;
-            body[key]=['year','pages','copyCount'].includes(key)?Number(value):value;
+            body[key]=['year','pages','copyCount','firstPublishedYear'].includes(key)?Number(value):value;
           }
           const archived=(event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')==='archive';
           if(archived&&!window.confirm(t('Кітапты каталогтан архивтеу керек пе?','Архивировать книгу?','Archive this title?')))return;
@@ -565,11 +672,19 @@ function Admin({t}:{t:T}){
           <label>{t('Бет саны','Страниц','Pages')}<input name="pages" type="number" min="1" max="100000" defaultValue={editing?.pages??undefined}/></label>
           <label>{t('Формат','Формат','Format')}<input name="format" maxLength={50} defaultValue={editing?.format||'Қағаз'}/></label>
           <label>{t('Қосылатын дана','Добавить экземпляры','Copies to add')}<input name="copyCount" type="number" min="0" max="100" defaultValue={0}/></label>
-          <label>{t('Филиал','Филиал','Branch')}<select name="branchId">{branches.data?.map(row=><option value={row.id} key={row.id}>{row.name}</option>)}</select></label>
+          <label>{t('Филиал','Филиал','Branch')}<select name="branchId">{branches.data?.map(row=><option value={row.id} key={row.id}>{label(row.name,t)}</option>)}</select></label>
           <label>{t('Сөре','Полка','Shelf')}<input name="shelf" maxLength={25}/></label>
+          <label>{t('Атауы (орысша)','Название (русский)','Title (Russian)')}<input name="titleRu" maxLength={220} defaultValue={editing?.titleRu}/></label>
+          <label>{t('Атауы (ағылшынша)','Название (английский)','Title (English)')}<input name="titleEn" maxLength={220} defaultValue={editing?.titleEn}/></label>
+          <label>{t('Алғаш шыққан жылы','Год первого издания','First published')}<input name="firstPublishedYear" type="number" min="1" max="2100" defaultValue={editing?.firstPublishedYear}/></label>
+          <label className="wide">{t('Сипаттама (орысша)','Описание (русский)','Description (Russian)')}<textarea name="descriptionRu" maxLength={4000} defaultValue={editing?.descriptionRu}/></label>
+          <label className="wide">{t('Сипаттама (ағылшынша)','Описание (английский)','Description (English)')}<textarea name="descriptionEn" maxLength={4000} defaultValue={editing?.descriptionEn}/></label>
           <label className="wide">{t('Сипаттама','Описание','Description')}<textarea name="description" maxLength={4000} defaultValue={editing?.description}/></label>
           <div className="wide actions"><button className="button" disabled={busy}>{t('Сақтау','Сохранить','Save')}</button>{editing&&<button className="button outline" type="submit" value="archive" disabled={busy}>{t('Архивтеу','Архивировать','Archive')}</button>}</div>
         </form>
+        {!!detail.data?.copies?.length&&<details><summary>{t('Қордағы даналар мен сөрелер','Экземпляры и полки','Current copies and shelves')}</summary>
+          <ul className="rows compact">{detail.data.copies.map(copy=><li key={copy.id}>{label(copy.branch.name,t)} · {copy.shelf??'—'} · {copy.inventory??'—'} · {copyLabel(copy.status,t)}</li>)}</ul>
+        </details>}
       </section>
     </>}
     {tab==='settings'&&dashboard.data&&<section className="panel section measure"><h2>{t('Кітапхана ережелері','Настройки выдачи','Circulation policy')}</h2><form className="form-grid" onSubmit={event=>{event.preventDefault();void run('admin/settings','PATCH',Object.fromEntries([...new FormData(event.currentTarget)].map(([key,value])=>[key,Number(value)])));}}>
@@ -577,8 +692,11 @@ function Admin({t}:{t:T}){
       <label>{t('Брон шегі','Лимит броней','Active hold limit')}<input name="maxHolds" type="number" min="1" max="25" required defaultValue={settings.maxHolds??3}/></label>
       <label>{t('Кітап беру, күн','Срок выдачи, дней','Loan period, days')}<input name="loanDays" type="number" min="1" max="90" required defaultValue={settings.loanDays??14}/></label><button className="button" disabled={busy}>{t('Сақтау','Сохранить','Save')}</button>
     </form></section>}
-    {tab==='reviews'&&<section className="panel section"><h2>{t('Модерация','Модерация','Moderation')}</h2><ul className="rows">{dashboard.data?.reviews.map(row=><li key={row.id}><strong>{row.book.title} · {row.rating}/5</strong><p>{row.comment}</p><button className="button outline" disabled={busy} onClick={()=>run('admin/reviews/'+row.id,'PATCH')}>{t('Жариялау','Опубликовать','Approve')}</button></li>)}</ul>{dashboard.data?.reviews.length===0&&<p>{t('Тексерілетін пікір жоқ.','Нет отзывов на проверке.','No pending reviews.')}</p>}</section>}
-    {tab==='audit'&&<section className="panel section"><h2>{t('Әрекеттер журналы','Журнал действий','Activity log')}</h2><ul className="rows">{dashboard.data?.audit.map(row=><li key={row.id}>{row.action} · {dateLabel(row.createdAt)}</li>)}</ul></section>}
+    {tab==='reviews'&&<section className="panel section"><h2>{t('Модерация','Модерация','Moderation')}</h2><ul className="rows">{dashboard.data?.reviews.map(row=><li key={row.id}><strong>{row.book.title} · {row.rating}/5</strong><p>{row.comment}</p><button className="button outline" disabled={busy} onClick={()=>run('admin/reviews/'+row.id,'PATCH')}>{t('Жариялау','Опубликовать','Approve')}</button></li>)}</ul>{dashboard.data?.reviews.length===0&&<p>{t('Тексерілетін пікір жоқ.','Нет отзывов на проверке.','No pending reviews.')}</p>}
+      <h3>{t('Жарияланған пікірлер','Опубликованные отзывы','Published reviews')}</h3>
+      {published.error?<p role="alert">{feedback(published.error,t)}</p>:!published.data?<Loading/>:published.data.total?<><ul className="rows">{published.data.items.map(row=><li key={row.id}><strong>{row.book.title} · {row.rating}/5 · {row.user.name}</strong><p>{row.comment}</p></li>)}</ul><Pager page={reviewPage} total={published.data.total} take={published.data.take} setPage={setReviewPage} t={t}/></>:<p>{t('Жарияланған пікір жоқ.','Нет опубликованных отзывов.','No published reviews.')}</p>}
+    </section>}
+    {tab==='audit'&&<section className="panel section"><h2>{t('Әрекеттер журналы','Журнал действий','Activity log')}</h2><ul className="rows">{dashboard.data?.audit.map(row=><li key={row.id}>{auditLabel(row.action,t)} · {dateLabel(row.createdAt,t)}</li>)}</ul></section>}
   </>;
 }
 
@@ -619,7 +737,7 @@ function ResetForm({t}:{t:T}){
         setNote(t('Аккаунт бар болса, поштаға нұсқаулық жіберіледі.','Если аккаунт существует, проверьте почту.','If the account exists, check your email.'));
       }catch(err){setError(true);setNote(feedback(err,t));}finally{setBusy(false);}
     }}>
-      {token?<label>{t('Жаңа құпиясөз','Новый пароль','New password')}<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128}/></label>:<label>Email<input name="email" type="email" required maxLength={254}/></label>}
+      {token?<label>{t('Жаңа құпиясөз','Новый пароль','New password')}<PasswordField t={t} name="password" autoComplete="new-password" required minLength={12} maxLength={128}/></label>:<label>Email<input name="email" type="email" required maxLength={254}/></label>}
       <button className="button" disabled={busy}>{t('Жіберу','Отправить','Submit')}</button>
     </form>}
     {note&&<p role={error?'alert':'status'}>{note}</p>}<Link className="underlined" href="/login">{t('Кіру','Войти','Sign in')}</Link></section>;
@@ -651,11 +769,11 @@ function AdminOperations({t,tab}:{t:T;tab:string}){
       {note&&<p role="status">{note}</p>}
       {tab==='people'&&<ul className="rows">{users.data?.map(row=><li key={row.id}><strong>{row.name}</strong><small>{row.email}</small><form className="inline-form" onSubmit={event=>{
         event.preventDefault();const role=new FormData(event.currentTarget).get('role');if(role!==row.role)void run('admin/users/'+row.id,'PATCH',{role},users.refresh);
-      }}><label>{t('Рөл','Роль','Role')}<select name="role" defaultValue={row.role}><option>READER</option><option>LIBRARIAN</option><option>ADMIN</option></select></label><button className="button outline" disabled={busy}>{t('Сақтау','Сохранить','Save')}</button></form></li>)}</ul>}
+      }}><label>{t('Рөл','Роль','Role')}<select name="role" defaultValue={row.role}>{['READER','LIBRARIAN','ADMIN'].map(value=><option key={value} value={value}>{roleLabel(value,t)}</option>)}</select></label><button className="button outline" disabled={busy}>{t('Сақтау','Сохранить','Save')}</button></form></li>)}</ul>}
       {tab==='inventory'&&<>
         <h2>{t('Кітап даналары','Экземпляры','Copies')}</h2>
-        <ul className="rows">{copies.data?.map(row=><li key={row.id}><strong>{row.book.title}</strong><small>{row.branch.name} · {row.shelf??'—'} · {row.inventory}</small><span>{row.status}</span>
-          {!['HELD','ISSUED'].includes(row.status)&&<form className="inline-form" onSubmit={event=>{event.preventDefault();const status=new FormData(event.currentTarget).get('status');if(status!==row.status)void run('librarian/copies/'+row.id,'PATCH',{status},copies.refresh);}}><label>{t('Күйі','Статус','Status')}<select name="status" defaultValue={row.status}><option>AVAILABLE</option><option>REPAIR</option><option>REMOVED</option></select></label><button className="button outline" disabled={busy}>{t('Сақтау','Сохранить','Save')}</button></form>}
+        <ul className="rows">{copies.data?.map(row=><li key={row.id}><strong>{row.book.title}</strong><small>{label(row.branch.name,t)} · {row.shelf??'—'} · {row.inventory}</small><span>{copyLabel(row.status,t)}</span>
+          {!['HELD','ISSUED'].includes(row.status)&&<form className="inline-form" onSubmit={event=>{event.preventDefault();const status=new FormData(event.currentTarget).get('status');if(status!==row.status)void run('librarian/copies/'+row.id,'PATCH',{status},copies.refresh);}}><label>{t('Күйі','Статус','Status')}<select name="status" defaultValue={row.status}>{['AVAILABLE','REPAIR','REMOVED'].map(value=><option key={value} value={value}>{copyLabel(value,t)}</option>)}</select></label><button className="button outline" disabled={busy}>{t('Сақтау','Сохранить','Save')}</button></form>}
         </li>)}</ul>
         <h2>{t('Филиалдар','Филиалы','Branches')}</h2><ul className="rows">{branches.data?.map(row=><li key={row.id}><strong>{row.name}</strong> {row.address} {row.hours}<button className="text-button" onClick={()=>setEditingBranch(row)}>{t('Өңдеу','Изменить','Edit')}</button></li>)}</ul>
         <form className="form-grid" key={editingBranch?.id??'new'} onSubmit={async event=>{

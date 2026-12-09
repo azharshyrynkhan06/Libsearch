@@ -8,7 +8,7 @@ const headers={origin};
 const send=(context:APIRequestContext,path:string,data?:unknown,method='POST')=>context.fetch('/api/'+path,{method,headers,data});
 const payload=async <T>(response:Awaited<ReturnType<APIRequestContext['get']>>)=>((await response.json()) as {data:T}).data;
 type TestBook={id:string;slug:string;title:string;description:string;copies:{status:string}[];reviews:unknown[]};
-type TestHold={id:string;status:string};
+type TestHold={id:string;status:string;code:string};
 type TestSearch={items:{id:string}[];total:number};
 test.afterAll(()=>db.$disconnect());
 
@@ -72,12 +72,24 @@ test('real circulation and role boundaries',async({playwright})=>{
   const holder=readers[winner],waiting=readers[1-winner];
   const reserved=await payload<TestHold>(requests[winner]);
   expect((await send(waiting,'reservations/'+reserved.id+'/cancel',{},'PATCH')).status()).toBe(404);
-  expect((await send(waiting,'waitlist',{bookId:book.id})).status()).toBe(201);
+  expect((await send(waiting,'waitlist',{bookId:book.id,branchId:'demo'})).status()).toBe(201);
+  expect((await send(waiting,'waitlist',{bookId:book.id,branchId:'demo'})).status()).toBe(201);
+  const staffWaitlist=await payload<{bookId:string;branchId:string;status:string;position:number;createdAt:string}[]>(await librarian.get('/api/librarian/waitlist'));
+  expect(staffWaitlist.filter(row=>row.bookId===book.id)).toHaveLength(1);
+  expect(staffWaitlist.find(row=>row.bookId===book.id)).toMatchObject({branchId:'demo',status:'QUEUED',position:1,createdAt:expect.any(String)});
+  for (const [context,mode] of [[admin,'admin'],[librarian,'librarian']] as const) {
+    const data=await payload<{rows:TestHold[]}>(await context.get('/api/'+mode+'/circulation?'+new URLSearchParams({code:reserved.code,status:'CONFIRMED'})));
+    expect(data.rows).toHaveLength(1);
+    expect(data.rows[0]).toMatchObject({id:reserved.id,status:'CONFIRMED'});
+  }
+  expect((await reader.get('/api/librarian/circulation')).status()).toBe(403);
   expect((await payload<{position:number}[]>(await waiting.get('/api/waitlist')))[0].position).toBe(1);
   expect((await send(holder,'reservations/'+reserved.id+'/cancel',{},'PATCH')).status()).toBe(200);
   const promoted=(await payload<TestHold[]>(await waiting.get('/api/reservations/me')))[0];
   expect(promoted.status).toBe('CONFIRMED');
+  expect(await payload<{kind:string}[]>(await waiting.get('/api/notifications'))).toContainEqual(expect.objectContaining({kind:'QUEUE_READY'}));
   expect((await send(librarian,'librarian/'+promoted.id+'/ready',{},'PATCH')).status()).toBe(200);
+  expect((await payload<TestHold[]>(await waiting.get('/api/reservations/me')))[0].status).toBe('READY');
   expect((await send(librarian,'librarian/'+promoted.id+'/issue',{},'PATCH')).status()).toBe(200);
   expect((await send(librarian,'librarian/'+promoted.id+'/return',{},'PATCH')).status()).toBe(200);
   expect((await send(holder,'favorites',{bookId:book.id})).status()).toBe(201);
@@ -97,4 +109,58 @@ test('real circulation and role boundaries',async({playwright})=>{
   expect((await payload<TestHold[]>(await holder.get('/api/reservations/me')))[0].status).toBe('EXPIRED');
   expect((await send(holder,'auth/logout')).status()).toBe(200);
   expect((await holder.get('/api/reservations/me')).status()).toBe(401);
+});
+
+
+test('password visibility is independent and keeps the entered values',async({page})=>{
+  const exceptions:string[]=[];
+  page.on('pageerror',error=>exceptions.push(error.message));
+  await page.goto('/register');
+  const passwordField=page.locator('input[name=password]');
+  const repeatField=page.locator('input[name=repeat]');
+  await passwordField.fill(password);
+  await repeatField.fill(password);
+  await expect(passwordField).toHaveAttribute('type','password');
+  await page.getByRole('button',{name:'Құпиясөзді көрсету',exact:true}).first().click();
+  await expect(passwordField).toHaveAttribute('type','text');
+  await expect(repeatField).toHaveAttribute('type','password');
+  await page.getByRole('button',{name:'Құпиясөзді көрсету',exact:true}).click();
+  await expect(repeatField).toHaveAttribute('type','text');
+  await page.getByRole('button',{name:'Құпиясөзді жасыру',exact:true}).first().click();
+  await expect(passwordField).toHaveAttribute('type','password');
+  await expect(passwordField).toHaveValue(password);
+  await expect(repeatField).toHaveValue(password);
+  await expect(page).toHaveURL(/\/register$/);
+  expect(exceptions).toEqual([]);
+});
+
+test('staff pages render the shared catalogue and reservations',async({page})=>{
+  test.skip(!process.env.DEMO_ADMIN_PASSWORD||!process.env.DEMO_LIBRARIAN_PASSWORD,'Requires provisioned test staff');
+  const exceptions:string[]=[];
+  page.on('pageerror',error=>exceptions.push(error.message));
+  await page.route('https://covers.openlibrary.org/**',route=>route.abort());
+  await page.route('https://fonts.googleapis.com/**',route=>route.abort());
+  const login=await send(page.request,'auth/login',{email:'admin@libsearch.test',password:process.env.DEMO_ADMIN_PASSWORD});
+  expect(login.ok()).toBe(true);
+  await page.goto('/admin');
+  await page.getByRole('button',{name:'Брондар',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Оқырман тарихы'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Күту кезегі'})).toBeVisible();
+  await page.getByRole('button',{name:'Кітаптар',exact:true}).click();
+  await page.getByRole('textbox',{name:'Кітапты іздеу'}).fill('Абай жолы');
+  await page.getByRole('button',{name:'Іздеу',exact:true}).first().click();
+  await page.getByRole('listitem').filter({hasText:'Абай жолы'}).getByRole('button',{name:'Өңдеу'}).first().click();
+  await expect(page.getByLabel('ISBN')).toHaveValue('9786012001990');
+  await expect(page.getByLabel('Бет саны')).toHaveValue('376');
+  await expect(page.getByLabel('Баспа',{exact:true})).toHaveValue('Жазушы');
+  await send(page.request,'auth/logout');
+  expect((await send(page.request,'auth/login',{email:'librarian@libsearch.test',password:process.env.DEMO_LIBRARIAN_PASSWORD})).ok()).toBe(true);
+  await page.goto('/librarian');
+  await expect(page.locator('.profile-menu summary')).toHaveText('Кітапханашы');
+  await page.getByLabel('Тіл',{exact:true}).selectOption('ru');
+  await expect(page.locator('.profile-menu summary')).toHaveText('Библиотекарь');
+  await page.getByLabel('Язык',{exact:true}).selectOption('en');
+  await expect(page.locator('.profile-menu summary')).toHaveText('Librarian');
+  await expect(page.getByRole('heading',{name:'Available copies'})).toBeVisible();
+  expect(exceptions).toEqual([]);
 });
