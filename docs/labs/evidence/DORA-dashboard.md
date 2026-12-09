@@ -1,5 +1,7 @@
 # Lab 10 · LibSearch DORA дашборды
 
+[DORA метрикалары](DORA-metrics.md) · [Релиз жоспары](release-plan.md) · [Кері қайтару чек-парағы](rollback-checklist.md)
+
 **Орта** — GitHub Pages. **Бақылау кезеңі (UTC)** — 2026-12-03 – 2026-12-09.
 
 | Метрика | Нәтиже | Есептеу тәсілі |

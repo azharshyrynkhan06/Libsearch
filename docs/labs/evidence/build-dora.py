@@ -53,6 +53,7 @@ def build(start, end, source, incident_log):
     recovery_display = f"{median(recovery):g} секунд (n={len(recovery)})" if recovery else "Дерек жеткіліксіз"
     lines = [
         "# Lab 10 · LibSearch DORA дашборды", "",
+        "[DORA метрикалары](DORA-metrics.md) · [Релиз жоспары](release-plan.md) · [Кері қайтару чек-парағы](rollback-checklist.md)", "",
         f"**Орта** — GitHub Pages. **Бақылау кезеңі (UTC)** — {start} – {end}.", "",
         "| Метрика | Нәтиже | Есептеу тәсілі |",
         "| --- | --- | --- |",
