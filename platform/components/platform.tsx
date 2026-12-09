@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ArrowUpRight, Bell, BookOpen, Bookmark, Check, ChevronDown, Heart, Library, List, Menu, Moon, Search, Sun, Users } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { BookAssistant } from './book-assistant';
 import { useForm } from 'react-hook-form';
 import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { copyLabel, dateLabel, label, noticeLabel, profileLabel, roleLabel, tr, translated, type Lang, type T } from '@/locales';
@@ -129,7 +130,7 @@ export function Platform({view,slug}:{view:string;slug?:string}){
     </div></header>
     <main id="content" className="wrap main">
       {view==='home'&&<Home t={t}/>}
-      {view==='catalog'&&<Catalog t={t}/>}
+      {view==='catalog'&&<><div className="book-assistant-launcher"><BookAssistant t={t}/></div><Catalog t={t}/></>}
       {view==='books'&&slug&&<BookPage t={t} slug={slug} user={user} announce={setNotice}/>}
       {(view==='login'||view==='register')&&<AuthForm t={t} register={view==='register'}/>}
       {view==='reset-password'&&<ResetForm t={t}/>}

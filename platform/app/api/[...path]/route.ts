@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { catalog } from '@/lib/catalog';
+import { recommendBooks } from '@/lib/book-assistant';
 import { circulationRows, waitlistRows } from '@/lib/staff-data';
 import { cookieName, currentUser, digest, hashPassword, newSession, sessionSeconds, verifyPassword } from '@/lib/auth';
 import { active, changeCopy, circulation, cleanExpired, Fault, reserve, transition } from '@/lib/circulation';
@@ -64,6 +65,7 @@ async function get(req:NextRequest,path:string[]) {
   const query = req.nextUrl.searchParams;
   switch (area) {
     case 'me': return json(await currentUser());
+    case 'book-assistant': return json(await recommendBooks(validBody(text(160),query.get('q'))));
     case 'auth': if (item==='reset-status') return json({enabled:Boolean(process.env.RESEND_API_KEY&&process.env.RESET_FROM&&process.env.APP_ORIGIN)}); break;
     case 'books':
       await cleanExpired();
