@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 repo="${1:-azharshyrynkhan06/Libsearch}"
-gh run list -R "$repo" --limit 50 --json workflowName,conclusion,createdAt,updatedAt,headSha,url
-gh api "repos/$repo/pages/builds/latest" --jq '{status,commit,created_at,updated_at,duration}'
-sha=$(gh api "repos/$repo/pages/builds/latest" --jq .commit)
-gh api "repos/$repo/commits/$sha" --jq '{sha,committed_at:.commit.committer.date}'
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+
+gh api --paginate "repos/$repo/pages/builds?per_page=100" |
+  jq -s 'add | map({status,commit,created_at,updated_at})' |
+  jq -c '.[]' |
+  while IFS= read -r build; do
+    sha="$(jq -r '.commit' <<< "$build")"
+    committed="$(gh api "repos/$repo/commits/$sha" --jq '.commit.committer.date')"
+    jq -c --arg committed "$committed" '. + {committed_at:$committed}' <<< "$build"
+  done |
+  jq -s --arg repository "$repo" '{repository:$repository,deployments:sort_by(.updated_at)}' > "$tmp"
+mv "$tmp" dora-deployments.json

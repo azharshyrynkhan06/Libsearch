@@ -22,6 +22,8 @@
 
 ## Қосымша файлдар
 
+- [№10 лабка · DORA дашборды, деректер және есептеу коды](evidence/DORA-dashboard.md).
+
 - [Қаржы моделі](evidence/financial-model.xlsx) және [қорғау слайдтары](evidence/LibSearch-defense.pptx).
 - [Монте-Карло notebook](evidence/forecast.ipynb), [кіріс дерегі](evidence/throughput.csv) және [релиз тәуелділігі](evidence/dependencies.md).
 - [Жұмыс кеңістігі](evidence/workspace.md), [бэклог](evidence/backlog.csv), [спринт оқиғалары](evidence/sprint-flow.csv).
